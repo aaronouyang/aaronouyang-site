@@ -28,7 +28,7 @@ Aaron requested a noticeable redesign that keeps the dark, personal feel. Preser
 
 ## Evidence on Hand
 
-The current app routes contain the approved copy and links. Videos has four real YouTube videos and fetched titles/thumbnails. The professional 3D portfolio and ArtStation are external; no local gallery imagery has been supplied. Resume is public/AaronOuyang_Resume.pdf.
+The current app routes contain the approved copy and links. Videos has five real YouTube videos and fetched titles/thumbnails. The professional 3D portfolio and ArtStation are external; no local gallery imagery has been supplied. Resume is public/AaronOuyang_Resume.pdf.
 
 ## Product Principles
 
