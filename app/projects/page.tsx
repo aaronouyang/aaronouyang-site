@@ -3,6 +3,9 @@ import Link from "next/link";
 
 export const metadata = {
   title: "Projects",
+  description:
+    "Projects by Aaron Ouyang, including MergeGlass, Noctia, DPAD, and YouTube Subscription Folders.",
+  alternates: { canonical: "/projects" },
 };
 
 const projects = [

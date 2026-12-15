@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, type PointerEvent } from "react";
 
 const links = [
-  { href: "/about", label: "about" },
+  { href: "/", label: "about" },
   { href: "/projects", label: "projects" },
   { href: "/videos", label: "videos" },
   { href: "/3d", label: "3D" },

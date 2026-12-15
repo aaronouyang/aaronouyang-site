@@ -3,6 +3,9 @@ import SiteShell from "../components/SiteShell";
 
 export const metadata = {
   title: "Videos",
+  description:
+    "Videos by Aaron Ouyang.",
+  alternates: { canonical: "/videos" },
 };
 
 const videoLinks: string[] = [

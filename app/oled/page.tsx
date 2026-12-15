@@ -11,6 +11,7 @@ const plexMono = IBM_Plex_Mono({
 export const metadata = {
   title: "OLED Wallpaper Checker",
   description: "Find out how much of your wallpaper is true black. Check an uploaded or pasted image privately, right on your device.",
+  alternates: { canonical: "/oled" },
 };
 
 export default function OledPage() {

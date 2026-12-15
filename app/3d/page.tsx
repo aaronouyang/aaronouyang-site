@@ -2,6 +2,9 @@ import SiteShell from "../components/SiteShell";
 
 export const metadata = {
   title: "3D",
+  description:
+    "3D design work by Aaron Ouyang, with links to his professional portfolio and ArtStation.",
+  alternates: { canonical: "/3d" },
 };
 
 export default function ThreeDPage() {

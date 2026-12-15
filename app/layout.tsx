@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, Bodoni_Moda } from "next/font/google";
 import "./globals.css";
+import { siteDescription, siteName, siteUrl } from "./site";
 
 const plexSans = IBM_Plex_Sans({
   variable: "--font-plex-sans",
@@ -16,12 +17,21 @@ const display = Bodoni_Moda({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Aaron Ouyang",
-    template: "%s | Aaron Ouyang",
+    default: siteName,
+    template: `%s | ${siteName}`,
   },
-  description:
-    "Aaron Ouyang builds minimalist, technical products across AI, software, and 3D design.",
+  description: siteDescription,
+  authors: [{ name: siteName, url: siteUrl }],
+  openGraph: {
+    type: "website",
+    siteName,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
   icons: {
     icon: "/icon.png",
   },
