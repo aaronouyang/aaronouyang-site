@@ -36,16 +36,16 @@ export default function AboutPage() {
               </Link>
             </li>
             <li>
-              making{" "}
+              building{" "}
               <Link
-                href="https://dpad.quest/"
+                href="https://mergeglass.dev/"
                 target="_blank"
                 rel="noreferrer"
                 className="text-link"
               >
-                DPAD
+                MergeGlass
               </Link>
-              , a new way to rank the games you play
+              , the Git client I always dreamed of
             </li>
           </ul>
         </section>
@@ -65,16 +65,15 @@ export default function AboutPage() {
               </Link>
             </li>
             <li>
-              built a{" "}
+              built{" "}
               <Link
-                href="https://chromewebstore.google.com/detail/youtube-subscription-fold/lfhpffnakgkibgfggclnnijmphgclcmk"
+                href="https://dpad.quest/"
                 target="_blank"
                 rel="noreferrer"
                 className="text-link"
               >
-                Chrome extension
-              </Link>{" "}
-              for organizing YouTube subscriptions
+                DPAD
+              </Link>
             </li>
             <li>
               software engineer @{" "}

@@ -7,6 +7,12 @@ export const metadata = {
 
 const projects = [
   {
+    title: "MergeGlass",
+    description:
+      "A Git client for Mac that shows your branches and commits on an interactive graph. Preview a merge or rebase on a copy of your repo before applying it.",
+    href: "https://mergeglass.dev/",
+  },
+  {
     title: "Noctia",
     description:
       "After-hours AI receptionist that captures, summarizes, and prioritizes patient calls when offices are closed, helping staff review and follow up more efficiently. Increased after-hours call triage time efficiency by 300%.",
