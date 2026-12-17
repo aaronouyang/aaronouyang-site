@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, type PointerEvent } from "react";
 const links = [
   { href: "/", label: "about" },
   { href: "/projects", label: "projects" },
+  { href: "/writing", label: "writing" },
   { href: "/videos", label: "videos" },
   { href: "/3d", label: "3D" },
 ];
@@ -68,7 +69,7 @@ export default function SiteNav() {
       onPointerMove={updateProximity} onPointerLeave={resetProximity}
       onPointerCancel={resetProximity} onClick={resetProximity}>
       {links.map(({ href, label }) => (
-        <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
+        <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
           <span className="site-nav-marker" aria-hidden="true" />
           <span className="site-nav-label">{label}</span>
         </Link>
