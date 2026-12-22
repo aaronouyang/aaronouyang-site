@@ -1,5 +1,9 @@
 import Link from "next/link";
 import SiteShell from "./components/SiteShell";
+import { bio } from "./content";
+import GarageExperience from "./garage/GarageExperience";
+import { getVideos } from "./videos/data";
+import { posts } from "./writing/posts";
 
 import { siteUrl } from "./site";
 
@@ -23,105 +27,39 @@ const personJsonLd = {
   ],
 };
 
-export default function HomePage() {
-  return (
-    <SiteShell className="about-page">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, "\\u003c") }}
-      />
-      <h1 className="name-title"><span>Aaron</span><span>Ouyang</span></h1>
-      <div className="about-index">
-        <section className="bio-section">
-          <h2>currently</h2>
-          <ul className="bio-list">
-            <li>
-              engineer @{" "}
-              <Link
-                href="https://www.ravl.io/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                RAVL
-              </Link>
-            </li>
-            <li>
-              founder @{" "}
-              <Link
-                href="https://www.noctia.ca/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                Noctia
-              </Link>
-            </li>
-            <li>
-              building{" "}
-              <Link
-                href="https://mergeglass.dev/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                MergeGlass
-              </Link>
-              , the Git client I always dreamed of
-            </li>
-          </ul>
-        </section>
+export default async function HomePage() {
+  const videos = await getVideos();
+  const postSummaries = posts.map(({ slug, title, date, displayDate }) => ({ slug, title, date, displayDate }));
 
-        <section className="bio-section">
-          <h2>previously</h2>
-          <ul className="bio-list">
-            <li>
-              CS @{" "}
-              <Link
-                href="https://www.queensu.ca/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                Queen&apos;s
-              </Link>
-            </li>
-            <li>
-              built{" "}
-              <Link
-                href="https://dpad.quest/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                DPAD
-              </Link>
-            </li>
-            <li>
-              software engineer @{" "}
-              <Link
-                href="https://miedu.ca/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                Mi Education
-              </Link>
-            </li>
-            <li>
-              3D designer @{" "}
-              <Link
-                href="https://iyk.app"
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                IYK
-              </Link>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </SiteShell>
+  return (
+    <>
+      <SiteShell className="about-page">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, "\\u003c") }}
+        />
+        <h1 className="name-title"><span>Aaron</span><span>Ouyang</span></h1>
+        <div className="about-index">
+          {bio.map((section) => (
+            <section key={section.heading} className="bio-section">
+              <h2>{section.heading}</h2>
+              <ul className="bio-list">
+                {section.items.map((item) => (
+                  <li key={item.href}>
+                    {item.before}
+                    <Link href={item.href} target="_blank" rel="noreferrer" className="text-link">
+                      {item.link}
+                    </Link>
+                    {item.after}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </SiteShell>
+      {/* The 3D garage mounts over the page above, which stays as the plain fallback. */}
+      <GarageExperience posts={postSummaries} videos={videos} />
+    </>
   );
 }

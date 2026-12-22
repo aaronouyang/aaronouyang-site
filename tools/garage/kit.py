@@ -205,7 +205,7 @@ def grime_group():
 
 
 def textured(name, tex, tile=2.0, tint="#ffffff", rough=1.0, rough_add=0.0, bump=0.4, metal=0.0, grime=1.0,
-             rotate=0.0, value=1.0):
+             rotate=0.0, value=1.0, puddles=0.0):
     """Tiling PBR material from a cached Poly Haven texture set, box-projected in object space.
 
     tile = metres per repeat. No UVs needed; height comes from the displacement map as bump.
@@ -260,6 +260,31 @@ def textured(name, tex, tile=2.0, tint="#ffffff", rough=1.0, rough_add=0.0, bump
         link(color, gnode.inputs["Color"])
         link(roughness, gnode.inputs["Roughness"])
         color, roughness = gnode.outputs["Color"], gnode.outputs["Roughness"]
+    wet = None
+    if puddles > 0:
+        # Standing water in the low spots: broad noise picks the patches, they go dark and glossy.
+        pn = n.new("ShaderNodeTexNoise")
+        pn.inputs["Scale"].default_value = 0.55
+        pn.inputs["Detail"].default_value = 3.0
+        pn.inputs["Roughness"].default_value = 0.55
+        link(coord.outputs["Object"], pn.inputs["Vector"])
+        pr = n.new("ShaderNodeMapRange")
+        pr.interpolation_type = "SMOOTHSTEP"
+        pr.inputs["From Min"].default_value = 0.62 - 0.14 * puddles
+        pr.inputs["From Max"].default_value = 0.66 - 0.1 * puddles
+        link(pn.outputs["Fac"], pr.inputs["Value"])
+        wet = pr.outputs["Result"]
+        dark = n.new("ShaderNodeMixRGB")
+        dark.blend_type = "MULTIPLY"
+        dark.inputs["Color2"].default_value = (0.35, 0.35, 0.36, 1)
+        link(wet, dark.inputs["Fac"])
+        link(color, dark.inputs["Color1"])
+        color = dark.outputs["Color"]
+        gloss = n.new("ShaderNodeMixRGB")
+        gloss.inputs["Color2"].default_value = (0.07, 0.07, 0.07, 1)
+        link(wet, gloss.inputs["Fac"])
+        link(roughness, gloss.inputs["Color1"])
+        roughness = gloss.outputs["Color"]
     link(color, bsdf.inputs["Base Color"])
     link(roughness, bsdf.inputs["Roughness"])
     bsdf.inputs["Metallic"].default_value = metal
@@ -269,6 +294,17 @@ def textured(name, tex, tile=2.0, tint="#ffffff", rough=1.0, rough_add=0.0, bump
         b = n.new("ShaderNodeBump")
         b.inputs["Strength"].default_value = bump
         b.inputs["Distance"].default_value = 0.02
+        if wet is not None:
+            # Water lies flat: fade the surface relief out under it.
+            flat = n.new("ShaderNodeMath")
+            flat.operation = "MULTIPLY"
+            inv = n.new("ShaderNodeMath")
+            inv.operation = "SUBTRACT"
+            inv.inputs[0].default_value = 1.0
+            link(wet, inv.inputs[1])
+            flat.inputs[1].default_value = bump
+            link(inv.outputs[0], flat.inputs[0])
+            link(flat.outputs[0], b.inputs["Strength"])
         link(disp.outputs["Color"], b.inputs["Height"])
         link(b.outputs["Normal"], bsdf.inputs["Normal"])
     m.diffuse_color = srgb(tint)
@@ -350,7 +386,9 @@ def asset(ident, loc=(0, 0, 0), rz=0.0, scale=1.0, group="props", decimate=None,
         if os.path.exists(info_path):
             import json
             want = max(json.load(open(info_path)).get("dimensions") or [0]) / 1000
-            got = max(base.dimensions)
+            # Measure the vertices themselves: object dimensions can be stale straight after an import.
+            xs = [v.co for v in base.data.vertices]
+            got = max(max(c[i] for c in xs) - min(c[i] for c in xs) for i in range(3)) if xs else 0
             if want > 0 and got > 0 and not 0.8 < got / want < 1.25:
                 print(f"[kit] {ident}: rescaled x{want / got:.3f} to match its published size")
                 base.data.transform(Matrix.Scale(want / got, 4))
@@ -402,6 +440,7 @@ def area_light(name, loc, size_xy, power, color="#ffffff", rot=(0, 0, 0), spread
     ob.location = loc
     ob.rotation_euler = Euler([R(a) for a in rot])
     collection("lights").objects.link(ob)
+    ob.visible_camera = False
     return ob
 
 
@@ -413,6 +452,7 @@ def point_light(name, loc, power, color="#ffffff", radius=0.05):
     ob = bpy.data.objects.new(name, data)
     ob.location = loc
     collection("lights").objects.link(ob)
+    ob.visible_camera = False
     return ob
 
 
@@ -427,6 +467,7 @@ def spot_light(name, loc, target, power, color="#ffffff", angle=60, blend=0.4, r
     ob.location = loc
     ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     collection("lights").objects.link(ob)
+    ob.visible_camera = False
     return ob
 
 

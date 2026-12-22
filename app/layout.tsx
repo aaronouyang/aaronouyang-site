@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, Bodoni_Moda } from "next/font/google";
+import { Barlow, Big_Shoulders_Stencil, Caveat } from "next/font/google";
 import "./globals.css";
 import { siteDescription, siteName, siteUrl } from "./site";
 
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-plex-sans",
+// Road-sign sans for reading, a paint stencil for headings, marker handwriting for labels.
+const body = Barlow({
+  variable: "--font-body",
   subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
 });
 
-const display = Bodoni_Moda({
+const display = Big_Shoulders_Stencil({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: "400",
+  weight: ["700", "800"],
+  display: "swap",
+});
+
+const hand = Caveat({
+  variable: "--font-hand",
+  subsets: ["latin"],
+  weight: ["500", "600"],
   display: "swap",
 });
 
@@ -45,10 +54,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(location.pathname==='/'){var q=location.search,m=localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d)document.documentElement.dataset.mode='garage'}}catch{}` }} />
       </head>
       <body
-        className={`${plexSans.variable} ${display.variable} antialiased`}
+        className={`${body.variable} ${display.variable} ${hand.variable} antialiased`}
       >
         {children}
       </body>

@@ -2,33 +2,35 @@
 
 :root {
   color-scheme: dark;
-  --background: #141513;
-  --foreground: #f0eee8;
-  --muted: #acada6;
-  --accent: #c6c99f;
-  --card: #1b1d19;
-  --border: #36392f;
-  --control-border: #727766;
-  --error: #f2afa2;
+  --background: #0e1011;
+  --foreground: #ece6d6;
+  --muted: #a39c8c;
+  --accent: #ffa23a;
+  --card: #171a1b;
+  --border: #2c3031;
+  --control-border: #6d6a60;
+  --error: #ff8d7a;
   --space-page: clamp(24px, 6vw, 100px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f2f0e8;
-  --foreground: #20251f;
-  --muted: #5c6357;
-  --accent: #626c32;
-  --card: #e5e7dc;
-  --border: #ced0c2;
-  --control-border: #737b69;
-  --error: #a03125;
+  --background: #e9dfc6;
+  --foreground: #1d1b17;
+  --muted: #5f594c;
+  --accent: #9a3a22;
+  --card: #dfd3b6;
+  --border: #c9bc9c;
+  --control-border: #7a715f;
+  --error: #a02a1c;
 }
 
 .theme-toggle { --theme-inset: max(clamp(16px, 2vw, 24px), env(safe-area-inset-top), env(safe-area-inset-right)); position: fixed; top: var(--theme-inset); right: var(--theme-inset); z-index: 10; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--background); color: var(--accent); cursor: pointer; }
 .theme-toggle:hover { background: var(--card); border-color: var(--accent); }
 .theme-when-light { display: none; }
+.drive-link { --theme-inset: max(clamp(16px, 2vw, 24px), env(safe-area-inset-top), env(safe-area-inset-right)); position: fixed; top: var(--theme-inset); right: calc(var(--theme-inset) + 54px); z-index: 10; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--background); color: var(--accent); }
+.drive-link:hover, .drive-link:focus-visible { border-color: var(--control-border); }
 :root[data-theme="light"] .theme-when-dark { display: none; }
 :root[data-theme="light"] .theme-when-light { display: block; }
 .theme-transitioning *, .theme-transitioning *::before, .theme-transitioning *::after { transition: none !important; }
@@ -43,7 +45,7 @@
   --color-accent: var(--accent);
   --color-card: var(--card);
   --color-border: var(--border);
-  --font-sans: var(--font-plex-sans);
+  --font-sans: var(--font-body);
   --font-mono: var(--font-plex-mono);
 }
 
@@ -54,7 +56,7 @@ body {
   min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-plex-sans), sans-serif;
+  font-family: var(--font-body), sans-serif;
   font-size: 18px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -102,7 +104,7 @@ button, input { accent-color: var(--accent); }
 .name-title span + span { margin-top: 8px; }
 .about-index { display: grid; grid-template-columns: .9fr 1.2fr; column-gap: clamp(44px, 9vw, 135px); row-gap: 68px; margin-top: 72px; }
 .bio-section { min-width: 0; font-size: clamp(18px, 1.5vw, 23px); line-height: 1.45; }
-.bio-section h2 { font-style: italic; font-family: var(--font-plex-sans), sans-serif; font-weight: 400; font-size: inherit; color: var(--muted); margin-bottom: 23px; }
+.bio-section h2 { font-style: italic; font-family: var(--font-body), sans-serif; font-weight: 400; font-size: inherit; color: var(--muted); margin-bottom: 23px; }
 .bio-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 21px; }
 .text-link { text-decoration: underline; }
 .site-footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 32px; padding-top: 28px; font-size: 15px; color: var(--muted); }
@@ -238,3 +240,8 @@ button, input { accent-color: var(--accent); }
   .checker-dropzone { padding: 28px 16px; }
   .checker-prompt { font-size: 19px; }
 }
+
+/* Stencil headings: the display face only comes in heavy weights, and reads as paint in capitals. */
+.page-title, .name-title { font-weight: 800; letter-spacing: .005em; text-transform: uppercase; }
+.site-name { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.project-title { font-weight: 700; letter-spacing: .01em; }

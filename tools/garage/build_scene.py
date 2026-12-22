@@ -32,8 +32,9 @@ def beam(name, a, b, thick, material, width=None):
 
 
 def materials():
-    kit.textured("brick", "painted_worn_brick", tile=2.2, value=0.85, bump=0.8, grime=1.0)
-    kit.textured("floor", "garage_floor", tile=3.0, value=0.8, bump=0.3, grime=0.6, rough=0.85)
+    kit.textured("brick", "red_brick_03", tile=1.7, tint="#c9897a", value=0.62, bump=1.0, grime=1.0, rough=1.0)
+    kit.textured("floor", "concrete_floor_worn_001", tile=3.2, tint="#b5b0a8", value=0.62, bump=0.35, grime=0.55,
+                 rough=0.9, puddles=0.26)
     kit.textured("apron", "asphalt_02", tile=3.0, value=0.7, bump=0.5, grime=0.3)
     kit.textured("concrete", "concrete_wall_006", tile=2.5, value=0.8, bump=0.5, grime=1.0)
     kit.textured("roof", "corrugated_iron_02", tile=2.0, value=0.55, bump=1.0, grime=0.7, metal=0.6, rotate=0.0)
@@ -100,8 +101,9 @@ def structure():
 
 def props():
     out = []
+    have = lambda part: os.path.exists(os.path.join(kit.HERE, "props", f"{part}.py"))  # noqa: E731
     for ident, x, y, z, rz, opt in plan.PROPS:
-        if opt.get("skip"):
+        if opt.get("skip") or (opt.get("unless") and have(opt["unless"])):
             continue
         ob = kit.asset(ident, loc=(x, y, z or 0.0), rz=rz, rx=opt.get("rx", 0.0), ry=opt.get("ry", 0.0),
                        group=opt.get("group", "props"), decimate=opt.get("decimate"))
@@ -112,13 +114,17 @@ def props():
         out.append(ob)
     for x, y in plan.PENDANTS:
         lamp = kit.asset("hanging_industrial_lamp", loc=(x, y, 0), group="lamps")
-        lamp.location.z = RIDGE - 0.75 - kit.size(lamp).z
+        # The scan hangs from its origin; lift it so the top of its cord meets the roof.
+        lo, hi = kit.lib.bounds(lamp)
+        lamp.location.z += plan.PENDANT_TOP - hi.z
+        bpy.context.view_layer.update()
         out.append(lamp)
     return out
 
 
 # Parts built in code, one module each under props/. Until a module exists its grey stand-in is used.
 PARTS = {
+    "car": [],
     "bench": ["bo_bench", "bo_pegboard"],
     "desk": ["bo_tvs", "bo_tripod"],
     "rightwall": ["bo_printer_cart", "bo_printer", "bo_corkboard"],
@@ -127,11 +133,12 @@ PARTS = {
 
 
 def custom_parts(only=None):
+    only = only or (str(kit.arg("parts")).split(",") if kit.arg("parts") else None)
     """Run each part module's build(); returns the names of stand-ins that are now replaced."""
     import importlib
     replaced = []
     for part, stand_ins in PARTS.items():
-        if only and part not in only:
+        if only is not None and part not in only:
             continue
         if not os.path.exists(os.path.join(kit.HERE, "props", f"{part}.py")):
             continue
@@ -167,21 +174,76 @@ def blockout_customs(skip=()):
     return out
 
 
+def sheets():
+    """Put artwork on the printed sheets and hand-letter the notes."""
+    for name, file in plan.SHEET_IMAGES.items():
+        ob = bpy.data.objects.get(name)
+        path = os.path.join(kit.HERE, "textures", file)
+        if not ob or not os.path.exists(path):
+            continue
+        m = bpy.data.materials.new(f"{name}_print")
+        m.use_nodes = True
+        bsdf = m.node_tree.nodes["Principled BSDF"]
+        tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(path, check_existing=True)
+        m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.62
+        ob.data.materials.clear()
+        ob.data.materials.append(m)
+        ob["texel_weight"] = 14.0 if "blueprint" in name else 5.0
+
+    font = bpy.data.fonts.load(os.path.join(kit.HERE, "fonts", "Caveat.ttf"))
+    ink = kit.flat("note_ink", "#1c2233", rough=0.7)
+    for name, lines in plan.SHEET_NOTES.items():
+        ob = bpy.data.objects.get(name)
+        if not ob:
+            continue
+        w, h = kit.size(ob).y, kit.size(ob).z   # these sheets hang on the right wall, facing -X
+        cu = bpy.data.curves.new(f"{name}_text", "FONT")
+        cu.body = "\n".join(lines)
+        cu.font = font
+        cu.align_x = "LEFT"
+        cu.space_line = 0.95
+        cu.resolution_u = 2
+        tmp = bpy.data.objects.new(f"{name}_tmp", cu)
+        bpy.context.scene.collection.objects.link(tmp)
+        bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(tmp)
+        xs = [v.co.x for v in me.vertices]
+        ys = [v.co.y for v in me.vertices]
+        scale = min(w * 0.8 / (max(xs) - min(xs)), h * 0.72 / (max(ys) - min(ys)))
+        # Text is written in XY facing +Z; the sheet quad lies in its local XZ plane facing -Y.
+        to_sheet = Matrix(((1, 0, 0, 0), (0, 0, -1, -0.0008), (0, 1, 0, 0), (0, 0, 0, 1)))
+        centre = Matrix.Translation((-(max(xs) + min(xs)) / 2 * scale, -(max(ys) + min(ys)) / 2 * scale, 0))
+        me.transform(ob.matrix_world @ to_sheet @ centre @ Matrix.Scale(scale, 4))
+        me.materials.append(ink)
+        text = bpy.data.objects.new(f"{name}_ink", me)
+        bpy.context.scene.collection.objects.link(text)
+        kit.tag(text, group=ob.get("group", "props"), hotspot=ob.get("hotspot"))
+
+
 def lights():
+    """Room lighting. Lights that belong to a part (work light, neon, screens, desk lamp) are made by that part."""
     for i, (x, y) in enumerate(plan.PENDANTS):
-        kit.spot_light(f"pendant_{i}", (x, y, RIDGE - 0.75 - 1.2), (x, y, 0), 900, "#ffb066", angle=150, blend=0.6,
-                       radius=0.12)
-    kit.spot_light("worklight", (-0.15, 5.2, 1.7), (1.3, 6.4, 0.6), 500, "#ffe0b0", angle=70, blend=0.5, radius=0.1)
-    kit.area_light("tv_glow", (-3.05, 10.9, 1.25), (0.8, 0.7), 60, "#58d6d0", rot=(90, 0, 180))
-    kit.area_light("neon", (3.0, D - 0.15, 2.8), (1.4, 0.4), 40, "#39e6d2", rot=(90, 0, 180))
-    kit.spot_light("desklamp", (-3.75, 4.1, 1.55), (-3.95, 3.3, 0.92), 60, "#ffc98a", angle=80, blend=0.5, radius=0.04)
-    # Cool light from the street outside.
-    kit.area_light("street", (-3.0, -7.0, 5.5), (5, 5), 2600, "#7fa6d8", rot=(55, 0, -20))
+        z = plan.PENDANT_TOP - 1.2   # just inside the shade
+        kit.spot_light(f"pendant_{i}", (x, y, z), (x, y, 0), plan.LIGHT["pendant"], "#ffa95c", angle=150, blend=0.7,
+                       radius=0.1)
+        # Vented shades leak a little light upward, which is what shows the roof.
+        kit.point_light(f"pendant_up_{i}", (x, y, z + 0.5), plan.LIGHT["pendant_up"], "#ffa95c", radius=0.15)
+        bulb = kit.sphere(f"bulb_{i}", 0.045, loc=(x, y, z + 0.02), material="bulb_warm", u=12, v=8)
+        kit.tag(bulb, group="emit")
+        # The lit diffuser in the mouth of the shade, which is what you actually see glowing from the floor.
+        mouth = cyl(f"diffuser_{i}", 0.16, 0.012, loc=(x, y, plan.PENDANT_TOP - 1.31), material="bulb_warm", segments=20)
+        kit.tag(mouth, group="emit")
+    # Cool light from a street lamp outside: it lights the apron and only the first metre or two of floor.
+    kit.spot_light("street", (-3.0, -10.0, 7.0), (0.6, -2.2, 0.0), plan.LIGHT["street"], "#7fa3d8", angle=62, blend=0.6,
+                   radius=0.4)
     world = bpy.data.worlds.new("night")
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs["Color"].default_value = (0.012, 0.02, 0.035, 1)
-    bg.inputs["Strength"].default_value = 1.0
+    bg.inputs["Strength"].default_value = plan.LIGHT["sky"]
     bpy.context.scene.world = world
 
 
@@ -192,6 +254,7 @@ def main():
     structure()
     placed = props()
     blockout_customs(skip=custom_parts())
+    sheets()
     lights()
     for name, (pos, target, lens) in plan.CAMERAS.items():
         # The plan view looks down through the roof, so it clips everything above the eaves.

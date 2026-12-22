@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import SiteNav from "./SiteNav";
-import DriveLink from "./DriveLink";
+import GarageLink from "./GarageLink";
 import ThemeToggle from "./ThemeToggle";
 import { footerLinks } from "../content";
 
@@ -17,7 +17,7 @@ export default function SiteShell({ title, className = "", children }: SiteShell
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
         <Link href="/" className="site-name">Aaron Ouyang</Link>
-        <DriveLink />
+        <GarageLink />
         <ThemeToggle />
         <SiteNav />
       </header>

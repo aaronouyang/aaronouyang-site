@@ -8,7 +8,8 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 
 - **Headless only.** Run Blender as `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/garage/<step>.py -- <args>`. Never edit a `.blend` by hand, and never touch a Blender window the user has open. Every step is a script that can be rerun.
 - **Units are metres.** +Y is into the garage, +X is right, Z is up. The floor is z = 0. Asset origins sit at the base centre.
-- **Numbers before geometry.** Sizes and positions live in `tools/garage/plan.py`. Change the number there, not a literal in a build script.
+- **Numbers before geometry.** Room sizes, prop positions, cameras and light levels live in `tools/garage/plan.py`; each code-built part keeps its own numbers in the `SPEC` dict at the top of `tools/garage/props/<part>.py`. Change the number, not a literal further down.
+- **One part per builder.** Parts in `tools/garage/props/` follow the contract in its README and are checked alone with `part_preview.py` before the whole scene is rebuilt.
 - **Order of work:** space, then models, then textures and grime, then light, then bake. Check a grey (clay) render before spending time on materials.
 - **Look at every build.** After any change, render the same camera as `tools/garage/ref/concept.png` and compare side by side. Preview renders go to `tools/garage/work/` (gitignored).
 - **Measure, don't eyeball.** Report bounding sizes, triangle counts and gaps (anything resting on a surface must have a 0 mm gap) as numbers.
@@ -23,3 +24,10 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Next's dev server can panic on a stale Turbopack cache ("Failed to write app endpoint"); delete `.next/dev`.
 - Mesh compression (meshopt) re-centres and rescales mesh nodes. Take positions and pivots from separate empties, never from a mesh node.
 - `scene.environment` in Three.js lights every material, not only reflective ones; assign `envMap` per material when that is not wanted.
+- An environment map on a lightmapped material adds diffuse light a second time and flattens the scene. Baked surfaces use it for reflections only (`bakedSurface` in `app/garage/engine/index.ts`).
+- Blender lights with a radius are visible to cameras as tiny, enormously bright shapes. Hide them (`visible_camera = False`) and clamp the reflection probe, or every reflection turns the colour of the lamps.
+- The probe panorama needs a +90 degree yaw in Three.js. If puddles reflect the street instead of the room, this is why.
+- Poly Haven models: some are exported in the wrong unit (corrected on import against the published size), most have overlapping UVs (the bake detects this and unwraps), and several are sets of objects in one mesh that must be cut apart.
+- The glTF exporter embeds every image a material references, used or not. The bake exports with `export_image_format="NONE"`; the site loads the atlases by name.
+- Flat metal in a night scene looks dead until it has something to reflect; a wet floor is only convincing once the probe is box-projected.
+- Judge brightness from numbers, not the preview: the first lighting pass was about a third as bright and far cooler than the concept, and only a side-by-side pixel comparison showed it.

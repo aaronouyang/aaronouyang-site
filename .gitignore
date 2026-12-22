@@ -51,3 +51,5 @@ next-env.d.ts
 # Garage scene: downloaded CC0 source assets, working .blend files and check renders
 /tools/garage/cache/
 /tools/garage/work/
+
+__pycache__/

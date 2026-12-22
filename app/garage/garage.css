@@ -1,0 +1,200 @@
+/* The 3D garage: a full-viewport stage over the plain page, which stays in the DOM beneath it.
+   The interface is shop-floor paper: masking-tape labels in marker, and a manila job card to read from. */
+
+html[data-mode="garage"] { overflow: hidden; }
+html[data-mode="garage"] .site-frame { visibility: hidden; }
+
+.garage-root {
+  --edge: max(clamp(14px, 1.8vw, 26px), env(safe-area-inset-top), env(safe-area-inset-left));
+  --card-width: min(560px, 42vw); /* matches panelWidth() in engine/index.ts */
+  --sump: #0b0d0e;
+  --paint: #ece6d6;
+  --sodium: #ffa23a;
+  --teal: #35e6d4;
+  --manila: #e7dcc0;
+  --tape: #e4d7b2;
+  --ink: #1d1b17;
+  --pencil: #6a6253;
+  --marker: #232a48;
+  --oxide: #9a3a22;
+  position: fixed; inset: 0; z-index: 20; overflow: hidden;
+  background: var(--sump); color: var(--paint);
+  font-family: var(--font-body), system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+.garage-stage, .garage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.garage-canvas { display: block; touch-action: none; }
+.garage-stage { transition: opacity 1400ms ease; }
+.garage-root[data-ready="false"] .garage-stage { opacity: 0; }
+.garage-root :focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+
+/* Name, painted on like the bay number. */
+.garage-top { position: absolute; top: var(--edge); left: calc(var(--edge) + 6px); pointer-events: none; }
+.garage-brand {
+  font-family: var(--font-display), Impact, sans-serif; font-weight: 800; font-size: clamp(22px, 2.1vw, 30px);
+  letter-spacing: .04em; text-transform: uppercase; line-height: 1; color: var(--paint); opacity: .92;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .7);
+}
+
+.garage-plain {
+  position: absolute; top: calc(var(--edge) - 4px); right: var(--edge); min-height: 40px; padding: 0 4px; border: 0; background: none;
+  font: inherit; font-size: 15px; color: var(--paint); opacity: .78; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; text-shadow: 0 1px 10px rgba(0, 0, 0, .8);
+}
+.garage-plain:hover, .garage-plain:focus-visible { opacity: 1; color: var(--sodium); }
+
+/* Masking tape with marker on it: the section menu, and the label that follows a hovered object. */
+.garage-tape, .garage-nav button {
+  font-family: var(--font-hand), "Bradley Hand", cursive; font-weight: 600; color: var(--marker);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 30%, rgba(60, 40, 10, .1)),
+    repeating-linear-gradient(90deg, rgba(90, 70, 30, .05) 0 2px, rgba(255, 255, 255, 0) 2px 5px),
+    var(--tape);
+  clip-path: polygon(0 12%, 1.6% 0, 3% 10%, 4.4% 0, 96% 0, 97.4% 9%, 98.8% 0, 100% 14%, 100% 88%, 98.6% 100%, 97.2% 90%, 95.8% 100%, 4% 100%, 2.6% 91%, 1.2% 100%, 0 86%);
+}
+.garage-nav {
+  position: absolute; left: 50%; bottom: calc(var(--edge) + 4px); transform: translateX(-50%);
+  display: flex; gap: clamp(6px, 1vw, 14px); align-items: center;
+  transition: left 600ms var(--ease-out), opacity 300ms ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55));
+}
+.garage-root[data-ready="false"] .garage-nav { opacity: 0; }
+.garage-nav button {
+  min-height: 44px; padding: 4px clamp(14px, 1.5vw, 22px) 6px; border: 0; cursor: pointer;
+  font-size: clamp(22px, 1.9vw, 28px); line-height: 1; white-space: nowrap;
+  transition: transform 220ms var(--ease-out), background-color 220ms ease;
+}
+.garage-nav button:nth-child(6n + 1) { transform: rotate(-2.2deg); }
+.garage-nav button:nth-child(6n + 2) { transform: rotate(1.4deg) translateY(2px); }
+.garage-nav button:nth-child(6n + 3) { transform: rotate(-.8deg); }
+.garage-nav button:nth-child(6n + 4) { transform: rotate(2.1deg) translateY(-1px); }
+.garage-nav button:nth-child(6n + 5) { transform: rotate(-1.6deg) translateY(2px); }
+.garage-nav button:nth-child(6n + 6) { transform: rotate(1deg); }
+.garage-nav button[aria-current] { background-color: var(--sodium); --tape: var(--sodium); transform: rotate(0) translateY(-5px); }
+.garage-nav button:disabled { cursor: progress; }
+@media (hover: hover) and (pointer: fine) {
+  .garage-nav button:not(:disabled):hover { transform: rotate(0) translateY(-5px); }
+}
+
+.garage-label { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 140ms ease; z-index: 1; }
+.garage-label[data-visible="true"] { opacity: 1; }
+.garage-label .garage-tape {
+  transform: translate(-50%, calc(-100% - 16px)) rotate(-1.5deg); display: grid; justify-items: center; padding: 6px 22px 8px;
+  white-space: nowrap; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .6));
+}
+.garage-label strong { font-weight: 600; font-size: 30px; line-height: 1; }
+.garage-label span { font-size: 18px; line-height: 1.1; opacity: .75; }
+
+/* Before the scene is ready, and the one line of guidance after. */
+.garage-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 72vw); display: grid; gap: 14px; }
+.garage-loading p { font-family: var(--font-display), Impact, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: .05em; text-transform: uppercase; }
+.garage-progress { height: 10px; background: #1b1e1f; overflow: hidden; }
+.garage-progress span {
+  display: block; height: 100%; transform-origin: left; transition: transform 300ms ease;
+  background: repeating-linear-gradient(-45deg, #e0a800 0 10px, #17191a 10px 20px);
+}
+.garage-hint {
+  position: absolute; left: 50%; bottom: calc(var(--edge) + 68px); transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center;
+  font-size: 16px; color: var(--paint); text-shadow: 0 1px 12px rgba(0, 0, 0, .9), 0 0 3px rgba(0, 0, 0, .9); pointer-events: none;
+  animation: garage-fade 900ms ease 600ms backwards;
+}
+@keyframes garage-fade { from { opacity: 0; } }
+
+/* The job card. */
+.garage-panel {
+  position: absolute; top: clamp(14px, 3vh, 34px); bottom: clamp(14px, 3vh, 34px); right: clamp(12px, 1.6vw, 28px); width: var(--card-width); z-index: 2;
+  display: flex; flex-direction: column; padding: 54px clamp(22px, 2.6vw, 40px) 0;
+  color: var(--ink); border-radius: 3px;
+  background:
+    radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%),
+    radial-gradient(90% 60% at 100% 100%, rgba(120, 90, 40, .16), rgba(120, 90, 40, 0) 70%),
+    var(--manila);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .6), 0 2px 0 rgba(255, 255, 255, .35) inset;
+  transform: rotate(.35deg);
+  user-select: text; -webkit-user-select: text;
+  animation: garage-card-in 520ms cubic-bezier(.2, .9, .25, 1.06);
+}
+@keyframes garage-card-in { from { transform: translate(60%, -4%) rotate(7deg); opacity: 0; } }
+/* The punched, reinforced hole a job tag hangs from. */
+.garage-panel::before {
+  content: ""; position: absolute; top: 14px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: var(--sump); box-shadow: 0 0 0 6px #cdbf9c, 0 0 0 7px rgba(60, 45, 20, .35), 0 1px 2px rgba(0, 0, 0, .5) inset;
+}
+.garage-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); margin-bottom: 22px; }
+.garage-panel-head h2 {
+  font-family: var(--font-display), Impact, sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: .01em;
+  font-size: clamp(44px, 4.4vw, 68px); line-height: .92; text-wrap: balance;
+}
+.garage-panel-kicker { font-family: var(--font-hand), cursive; font-weight: 600; font-size: 23px; line-height: 1; color: var(--marker); margin: 0 0 8px 2px; transform: rotate(-1.2deg); transform-origin: left; }
+.garage-close {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-top: 2px;
+  border: 2px solid var(--ink); border-radius: 50%; background: none; color: var(--ink); cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.garage-close:hover, .garage-close:focus-visible { background: var(--ink); color: var(--manila); }
+.garage-panel :focus-visible { outline-color: var(--oxide); outline-offset: 3px; }
+.garage-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 26px 0; margin-right: -12px; scrollbar-width: thin; scrollbar-color: #b9a981 transparent; }
+.garage-panel-foot { padding: 14px 0 20px; border-top: 1px dashed var(--pencil); font-size: 15px; color: var(--pencil); }
+.garage-panel a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: color 140ms ease; }
+.garage-panel a:hover, .garage-panel a:focus-visible { color: var(--oxide); }
+
+.garage-bio { font-size: clamp(18px, 1.35vw, 21px); line-height: 1.4; margin-bottom: 30px; }
+.garage-bio h3 { font-family: var(--font-hand), cursive; font-weight: 600; font-size: 26px; line-height: 1; color: var(--marker); margin-bottom: 12px; }
+.garage-bio ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.garage-links { display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 17px; }
+.garage-links a { display: inline-flex; align-items: center; min-height: 40px; }
+.garage-links-stack { display: grid; gap: 0; font-size: 22px; }
+.garage-links-stack a { min-height: 52px; border-bottom: 1px dashed var(--pencil); font-weight: 500; }
+
+.garage-entry { padding: 20px 0; border-top: 1px dashed var(--pencil); }
+.garage-entry:first-child { padding-top: 0; border-top: 0; }
+.garage-entry h3 { font-family: var(--font-body), sans-serif; font-weight: 600; font-size: clamp(22px, 1.8vw, 27px); line-height: 1.15; margin-bottom: 6px; }
+.garage-entry h3 a { text-decoration-thickness: 2px; }
+.garage-entry .project-link-arrow { width: .55em; height: .55em; }
+.garage-entry p { font-size: 16.5px; line-height: 1.6; color: #3b372e; }
+
+.garage-posts { list-style: none; padding: 0; margin: 0; }
+.garage-posts a { display: grid; gap: 4px; padding: 18px 0; border-top: 1px dashed var(--pencil); text-decoration: none; }
+.garage-posts li:first-child a { padding-top: 0; border-top: 0; }
+.garage-post-title { font-weight: 600; font-size: clamp(24px, 2vw, 30px); line-height: 1.15; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+.garage-posts time { font-size: 15px; color: var(--pencil); }
+
+.garage-lede { font-size: 18.5px; line-height: 1.55; margin-bottom: 22px; max-width: 46ch; }
+.garage-note { font-size: 16.5px; line-height: 1.6; color: #3b372e; margin-bottom: 20px; max-width: 52ch; }
+.garage-stack { display: grid; justify-items: start; gap: 10px; font-size: 19px; font-weight: 500; }
+.garage-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
+.garage-video { display: grid; gap: 8px; align-content: start; text-decoration: none !important; }
+.garage-video-image { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 2px; background: #cdbf9c; outline: 1px solid rgba(29, 27, 23, .35); }
+.garage-video-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.garage-video-title { font-size: 15px; line-height: 1.4; }
+.garage-video:hover .garage-video-title, .garage-video:focus-visible .garage-video-title { text-decoration: underline; text-underline-offset: .2em; }
+
+.garage-skip {
+  position: absolute; top: 12px; left: 12px; z-index: 5; padding: 12px 18px; border: 0; cursor: pointer; font: inherit;
+  background: var(--paint); color: var(--sump); transform: translateY(-180%);
+}
+.garage-skip:focus { transform: translateY(0); }
+
+/* With the card open on a wide screen, the menu centres itself in what is left of the view. */
+@media (min-width: 900px) {
+  .garage-root:not([data-focus="none"]) .garage-nav { left: calc((100vw - var(--card-width)) / 2); }
+}
+
+@media (max-width: 899px) {
+  .garage-nav { left: var(--edge); right: var(--edge); transform: none; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+  .garage-nav button { font-size: 21px; min-height: 40px; padding-inline: 12px; }
+  .garage-hint { bottom: calc(var(--edge) + 112px); font-size: 15px; }
+  .garage-root:not([data-focus="none"]) .garage-nav { display: none; }
+  .garage-panel {
+    top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 58dvh; padding: 46px 20px 0; transform: none;
+    animation-name: garage-sheet-in;
+  }
+  .garage-panel-head h2 { font-size: clamp(36px, 10vw, 48px); }
+  .garage-panel-foot { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@keyframes garage-sheet-in { from { transform: translateY(105%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .garage-panel, .garage-hint { animation: none; }
+  .garage-nav, .garage-nav button { transition: none; }
+}
