@@ -48,9 +48,12 @@ export function createAtmosphere(lights: LightInfo[]): Atmosphere {
       varying vec3 vNormal; varying vec3 vView; varying float vH; varying float vNear;
       void main() {
         // Brightest looking through the middle of the cone, fading to nothing at its silhouette and toward the floor.
-        float facing = abs( dot( normalize( vNormal ), normalize( vView ) ) );
+        // Clamp first: at a multisampled edge these can be extrapolated just outside 0..1, and pow() of a
+        // negative number is undefined. One such pixel is enough for bloom to smear into a black block.
+        float facing = clamp( abs( dot( normalize( vNormal ), normalize( vView ) ) ), 0.0, 1.0 );
+        float h = clamp( vH, 0.0, 1.0 );
         float body = pow( facing, 2.2 );
-        float fall = smoothstep( 0.0, 0.25, vH ) * pow( vH, 1.6 );
+        float fall = smoothstep( 0.0, 0.25, h ) * pow( h, 1.6 );
         gl_FragColor = vec4( tint * strength * body * fall * vNear, 1.0 );
       }`,
   });
@@ -126,7 +129,7 @@ export function createAtmosphere(lights: LightInfo[]): Atmosphere {
       varying float vLit;
       void main() {
         float d = length( gl_PointCoord - 0.5 ) * 2.0;
-        float a = smoothstep( 1.0, 0.0, d ) * vLit * 0.55;
+        float a = ( 1.0 - smoothstep( 0.0, 1.0, d ) ) * clamp( vLit, 0.0, 1.0 ) * 0.55;
         if ( a < 0.004 ) discard;
         gl_FragColor = vec4( vec3( 1.0, 0.82, 0.6 ) * a, 1.0 );
       }`,

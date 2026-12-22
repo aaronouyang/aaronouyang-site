@@ -26,7 +26,7 @@ const fragment = /* glsl */ `
     col *= 1.0 - 0.55 * dot( c, c ) * 1.6;
     col *= 0.96 + 0.04 * sin( time * 9.0 + seed * 20.0 );
     // A band of interference rolling slowly up the tube.
-    col += 0.05 * smoothstep( 0.03, 0.0, abs( fract( uv.y - time * 0.07 - seed ) - 0.5 ) );
+    col += 0.05 * ( 1.0 - smoothstep( 0.0, 0.03, abs( fract( uv.y - time * 0.07 - seed ) - 0.5 ) ) );
     gl_FragColor = vec4( col * 1.2 * inside, 1.0 );
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

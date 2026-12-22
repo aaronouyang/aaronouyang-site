@@ -71,6 +71,25 @@ function bakedSurface(material: THREE.MeshStandardMaterial) {
   return material;
 }
 
+/**
+ * Runs straight after the scene render. Bloom blurs across many pixels, so a single invalid or runaway
+ * value would spread into a large black block; this replaces any such pixel before it gets that far.
+ */
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D( tDiffuse, vUv ).rgb;
+      // Comparisons with NaN are always false, so this passes only finite, non-negative values.
+      bvec3 ok = bvec3( c.r >= 0.0 && c.r < 1e4, c.g >= 0.0 && c.g < 1e4, c.b >= 0.0 && c.b < 1e4 );
+      c = vec3( ok.r ? c.r : 0.0, ok.g ? c.g : 0.0, ok.b ? c.b : 0.0 );
+      gl_FragColor = vec4( min( c, vec3( 48.0 ) ), 1.0 );
+    }`,
+};
+
 /** Final grade in display space: a little contrast, cool shadows, warm highlights, vignette and grain. */
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.02 }, vignette: { value: 0.48 } },
@@ -247,6 +266,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
 
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new ShaderPass(SanitizeShader));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.65, 0.82);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -433,7 +453,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   frame = requestAnimationFrame(tick);
 
   if (process.env.NODE_ENV !== "production") {
-    (window as unknown as { __garage: unknown }).__garage = { scene, camera, renderer, manifest, bloom, baked };
+    (window as unknown as { __garage: unknown }).__garage = { THREE, scene, camera, renderer, manifest, bloom, baked, atmosphere };
   }
 
   return {
