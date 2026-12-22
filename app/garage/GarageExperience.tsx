@@ -146,10 +146,8 @@ export default function GarageExperience({ posts, videos }: Props) {
         if (cancelled) return created.dispose();
         handle = created;
         handleRef.current = created;
-        if (startAt) {
-          setEntered(true);
-          setFocus(startAt);
-        }
+        // Opening on a section goes through the same path as clicking it, so it is remembered for Back.
+        if (startAt) live.current.select(startAt);
       } catch (error) {
         // No WebGL, or the scene failed to load: the plain site is still right there.
         if (!cancelled) {

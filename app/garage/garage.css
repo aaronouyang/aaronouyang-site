@@ -36,8 +36,9 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
   text-shadow: 0 1px 12px rgba(0, 0, 0, .7);
 }
 
+/* Under the name, on the left, so the job card never covers the way out. */
 .garage-plain {
-  position: absolute; top: calc(var(--edge) - 4px); right: var(--edge); min-height: 40px; padding: 0 4px; border: 0; background: none;
+  position: absolute; top: calc(var(--edge) + clamp(22px, 2.1vw, 30px) + 2px); left: calc(var(--edge) + 2px); min-height: 40px; padding: 0 4px; border: 0; background: none;
   font: inherit; font-size: 15px; color: var(--paint); opacity: .78; cursor: pointer;
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; text-shadow: 0 1px 10px rgba(0, 0, 0, .8);
 }
