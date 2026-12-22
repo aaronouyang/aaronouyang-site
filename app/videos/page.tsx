@@ -1,5 +1,6 @@
 import Image from "next/image";
 import SiteShell from "../components/SiteShell";
+import { getVideos } from "./data";
 
 export const metadata = {
   title: "Videos",
@@ -8,76 +9,8 @@ export const metadata = {
   alternates: { canonical: "/videos" },
 };
 
-const videoLinks: string[] = [
-  // Add public YouTube links here. Titles and thumbnails are derived automatically.
-  "https://youtu.be/Cz-Vunz7ZI0",
-  "https://youtu.be/aeINEo7QErA",
-  "https://youtu.be/yHYkUJGckoU",
-  "https://youtu.be/JInT2dtn44Y",
-  "https://youtu.be/hmxdJPh4U80",
-];
-
-function getYouTubeVideoId(href: string) {
-  try {
-    const url = new URL(href);
-
-    if (url.hostname === "youtu.be") {
-      return url.pathname.split("/").filter(Boolean)[0];
-    }
-
-    if (url.pathname.startsWith("/shorts/") || url.pathname.startsWith("/embed/")) {
-      return url.pathname.split("/").filter(Boolean)[1];
-    }
-
-    return url.searchParams.get("v");
-  } catch {
-    return null;
-  }
-}
-
-function getYouTubeThumbnail(href: string) {
-  const videoId = getYouTubeVideoId(href);
-
-  if (!videoId) {
-    return null;
-  }
-
-  return `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
-}
-
-async function getYouTubeTitle(href: string) {
-  try {
-    const response = await fetch(
-      `https://www.youtube.com/oembed?url=${encodeURIComponent(
-        href,
-      )}&format=json`,
-      { next: { revalidate: 86400 } },
-    );
-
-    if (!response.ok) {
-      return "YouTube video";
-    }
-
-    const data = (await response.json()) as { title?: string };
-    return data.title || "YouTube video";
-  } catch {
-    return "YouTube video";
-  }
-}
-
 export default async function VideosPage() {
-  const videos = (
-    await Promise.all(
-      videoLinks.map(async (href) => ({
-        href,
-        thumbnail: getYouTubeThumbnail(href),
-        title: await getYouTubeTitle(href),
-      })),
-    )
-  ).filter(
-    (video): video is { href: string; thumbnail: string; title: string } =>
-      Boolean(video.thumbnail),
-  );
+  const videos = await getVideos();
 
   return (
     <SiteShell title="Videos">

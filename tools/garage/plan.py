@@ -1,0 +1,74 @@
+"""Numbers for the garage: room size, where everything sits, cameras, lights.
+
+Metres. +Y is into the garage, +X is right, Z is up. Rotations are degrees about Z.
+The viewer stands outside the open front (negative Y) looking in.
+"""
+
+ROOM = dict(
+    width=9.0,      # interior, x from -4.5 to 4.5
+    depth=12.0,     # interior, y from 0 to 12
+    eave=3.7,       # wall height at the sides
+    ridge=5.1,      # roof peak along the centre line
+    wall=0.3,       # wall thickness
+    opening=3.45,   # clear height of the front opening
+    apron=7.0,      # concrete outside the front
+)
+TRUSS_Y = [1.2, 3.6, 6.0, 8.4, 10.8]
+
+# Hanging lamps: (x, y). They hang between trusses.
+PENDANTS = [(-2.1, 2.4), (2.1, 4.8), (-2.1, 7.2), (2.1, 9.6)]
+
+# Workbench along the left wall.
+BENCH = dict(x=-4.02, y0=1.3, y1=5.1, depth=0.85, height=0.92)
+PEGBOARD = dict(y0=1.1, y1=5.3, z0=1.18, z1=2.3)
+
+# The car bay.
+CAR = dict(x=1.55, y=6.3, rz=22.0)
+BAY = dict(x0=-0.55, x1=3.6, y0=3.5, y1=9.0)   # painted hazard outline on the floor
+
+# Scanned props: (asset, x, y, z, rz, options). z = None rests the prop on the floor.
+PROPS = [
+    # --- back wall
+    ("rollershutter_door", 0.0, 11.86, 0.0, 0, {}),
+    ("utility_box_01", -1.9, 11.78, 0.0, 0, {}),
+    ("power_box_01", 2.05, 11.9, 1.25, 0, {}),
+    ("fire_alarm", -1.95, 11.97, 2.3, 0, {}),
+    ("wall_clock", -3.0, 11.97, 2.75, 0, {}),
+    # --- video desk, back left
+    ("metal_office_desk", -3.0, 11.2, 0.0, 0, {"group": "desk"}),
+    ("metal_stool_01", -2.6, 10.25, 0.0, 30, {}),
+    ("cardboard_box_01", -1.75, 11.2, 0.0, 12, {}),
+    ("boombox", -3.9, 9.55, 0.0, 90, {}),
+    # --- left wall
+    ("worn_metal_rack", -4.05, 6.4, 0.0, 90, {}),
+    ("korean_fire_extinguisher_01", -4.2, 5.45, 0.0, 90, {}),
+    ("metal_toolbox", -4.0, 2.2, 0.0, 80, {}),
+    ("cardboard_box_01", -4.0, 3.4, 0.0, 95, {}),
+    ("Barrel_01", -4.0, 7.75, 0.0, 0, {}),
+    # --- car bay
+    ("covered_car", 1.55, 6.3, 0.0, 22, {"group": "car", "hotspot": "about"}),
+    ("old_tyre", -0.75, 6.75, 0.0, 0, {"rx": 90}),
+    ("old_tyre", -0.72, 6.78, 0.165, 40, {"rx": 90}),
+    ("old_tyre", -1.25, 6.35, 0.0, 15, {"rx": 78}),
+    ("rusted_wheel_rim_01", -1.45, 7.3, 0.0, 70, {"rx": 90}),
+    ("WetFloorSign_01", 3.2, 2.1, 0.0, -20, {}),
+    # --- right wall
+    ("steel_frame_shelves_03", 4.1, 8.3, 0.0, -90, {"group": "shelves"}),
+    ("steel_frame_shelves_01", 4.2, 10.45, 0.0, -90, {"group": "shelves"}),
+    ("tool_cart", 3.75, 5.6, 0.0, -90, {}),
+    ("hand_truck", 4.1, 11.4, 0.0, -150, {}),
+    ("propane_tank", 3.3, 11.45, 0.0, 0, {}),
+    ("ladder_sectioned_01", 4.3, 6.75, 0.0, -90, {"ry": 0}),
+    ("trashbag", 3.9, 1.0, 0.0, 30, {}),
+    ("portable_generator", 3.75, 0.95, 0.0, 180, {"skip": True}),
+]
+
+# Cameras: name -> (position, look-at, lens mm). "hero" matches ref/concept.png.
+CAMERAS = {
+    "hero": ((0.15, -5.6, 1.62), (0.0, 6.0, 1.75), 24.0),
+    "top": ((0.0, 5.0, 26.0), (0.0, 5.01, 0.0), 30.0),
+    "bench": ((-1.9, 2.2, 1.75), (-4.1, 3.3, 1.05), 28.0),
+    "desk": ((-1.7, 8.6, 1.6), (-3.2, 11.4, 1.1), 30.0),
+    "car": ((-1.8, 3.2, 1.5), (1.4, 6.4, 0.7), 28.0),
+    "right": ((1.2, 2.2, 1.6), (4.3, 4.6, 1.2), 26.0),
+}

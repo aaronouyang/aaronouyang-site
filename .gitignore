@@ -44,3 +44,10 @@ next-env.d.ts
 /.impeccable/build/
 /.impeccable/mocks/
 /.impeccable/review/
+
+# Blender check renders and uncompressed model exports
+/tools/blender/out/
+
+# Garage scene: downloaded CC0 source assets, working .blend files and check renders
+/tools/garage/cache/
+/tools/garage/work/

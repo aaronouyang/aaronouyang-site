@@ -1,15 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import SiteNav from "./SiteNav";
+import DriveLink from "./DriveLink";
 import ThemeToggle from "./ThemeToggle";
-
-const footerLinks = [
-  { href: "https://github.com/aaronouyang", label: "GitHub" },
-  { href: "https://www.linkedin.com/in/aaronletianouyang", label: "LinkedIn" },
-  { href: "https://www.youtube.com/@aaron_ouyang", label: "YouTube" },
-  { href: "/AaronOuyang_Resume.pdf", label: "Resume" },
-  { href: "mailto:aaron.ouyang05@gmail.com", label: "Email" },
-];
+import { footerLinks } from "../content";
 
 type SiteShellProps = {
   title?: string;
@@ -23,6 +17,7 @@ export default function SiteShell({ title, className = "", children }: SiteShell
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
         <Link href="/" className="site-name">Aaron Ouyang</Link>
+        <DriveLink />
         <ThemeToggle />
         <SiteNav />
       </header>
