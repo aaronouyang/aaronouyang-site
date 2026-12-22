@@ -30,7 +30,7 @@ export function createAtmosphere(lights: LightInfo[]): Atmosphere {
   const flickers: { material: THREE.SpriteMaterial; base: number; phase: number }[] = [];
 
   const coneMaterial = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color(1, 0.72, 0.42) }, strength: { value: 0.085 } },
+    uniforms: { tint: { value: new THREE.Color(1, 0.72, 0.42) }, strength: { value: 0.048 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       varying vec3 vNormal; varying vec3 vView; varying float vH; varying float vNear;
@@ -64,12 +64,12 @@ export function createAtmosphere(lights: LightInfo[]): Atmosphere {
     const color = new THREE.Color().setRGB(...light.color);
     const material = new THREE.SpriteMaterial({
       map: glowTexture, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
-      opacity: pendant ? 0.85 : work ? 0.7 : 0.6,
+      opacity: pendant ? 0.8 : work ? 0.28 : 0.5,
     });
     const sprite = new THREE.Sprite(material);
     sprite.position.set(...light.position);
     if (pendant) sprite.position.y -= 0.16;
-    sprite.scale.setScalar(pendant ? 1.5 : work ? 0.9 : 0.42);
+    sprite.scale.setScalar(pendant ? 1.4 : work ? 0.38 : 0.36);
     group.add(sprite);
     disposables.push(material);
     flickers.push({ material, base: material.opacity, phase: Math.random() * 40 });

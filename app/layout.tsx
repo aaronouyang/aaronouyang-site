@@ -16,6 +16,8 @@ const display = Big_Shoulders_Stencil({
   subsets: ["latin"],
   weight: ["700", "800"],
   display: "swap",
+  // No fallback metrics are published for this face.
+  adjustFontFallback: false,
 });
 
 const hand = Caveat({

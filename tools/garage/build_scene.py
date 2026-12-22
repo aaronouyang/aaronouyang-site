@@ -34,7 +34,7 @@ def beam(name, a, b, thick, material, width=None):
 def materials():
     kit.textured("brick", "red_brick_03", tile=1.7, tint="#c9897a", value=0.62, bump=1.0, grime=1.0, rough=1.0)
     kit.textured("floor", "concrete_floor_worn_001", tile=3.2, tint="#b5b0a8", value=0.62, bump=0.35, grime=0.55,
-                 rough=0.9, puddles=0.26)
+                 rough=0.9, puddles=0.18)
     kit.textured("apron", "asphalt_02", tile=3.0, value=0.7, bump=0.5, grime=0.3)
     kit.textured("concrete", "concrete_wall_006", tile=2.5, value=0.8, bump=0.5, grime=1.0)
     kit.textured("roof", "corrugated_iron_02", tile=2.0, value=0.55, bump=1.0, grime=0.7, metal=0.6, rotate=0.0)
@@ -227,17 +227,17 @@ def lights():
     """Room lighting. Lights that belong to a part (work light, neon, screens, desk lamp) are made by that part."""
     for i, (x, y) in enumerate(plan.PENDANTS):
         z = plan.PENDANT_TOP - 1.2   # just inside the shade
-        kit.spot_light(f"pendant_{i}", (x, y, z), (x, y, 0), plan.LIGHT["pendant"], "#ffa95c", angle=150, blend=0.7,
+        kit.spot_light(f"pendant_{i}", (x, y, z), (x, y, 0), plan.LIGHT["pendant"], "#ffbe85", angle=150, blend=0.7,
                        radius=0.1)
         # Vented shades leak a little light upward, which is what shows the roof.
-        kit.point_light(f"pendant_up_{i}", (x, y, z + 0.5), plan.LIGHT["pendant_up"], "#ffa95c", radius=0.15)
+        kit.point_light(f"pendant_up_{i}", (x, y, z + 0.5), plan.LIGHT["pendant_up"], "#ffbe85", radius=0.15)
         bulb = kit.sphere(f"bulb_{i}", 0.045, loc=(x, y, z + 0.02), material="bulb_warm", u=12, v=8)
         kit.tag(bulb, group="emit")
         # The lit diffuser in the mouth of the shade, which is what you actually see glowing from the floor.
         mouth = cyl(f"diffuser_{i}", 0.16, 0.012, loc=(x, y, plan.PENDANT_TOP - 1.31), material="bulb_warm", segments=20)
         kit.tag(mouth, group="emit")
     # Cool light from a street lamp outside: it lights the apron and only the first metre or two of floor.
-    kit.spot_light("street", (-3.0, -10.0, 7.0), (0.6, -2.2, 0.0), plan.LIGHT["street"], "#7fa3d8", angle=62, blend=0.6,
+    kit.spot_light("street", (-3.0, -10.0, 7.0), (0.6, -1.2, 0.0), plan.LIGHT["street"], "#a9c8ff", angle=66, blend=0.6,
                    radius=0.4)
     world = bpy.data.worlds.new("night")
     world.use_nodes = True

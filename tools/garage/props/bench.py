@@ -639,7 +639,8 @@ def _stack(spec, z0, name, group, hot=None):
     out = []
     for k, (i, jit) in enumerate(zip(spec["ids"], spec["jitter"])):
         ob = _book(i, f"{name}_{k}")
-        rot = Matrix.Rotation(R(90 + jit), 3, "Z") @ Matrix.Rotation(R(90), 3, "Y")
+        # Laid on the back cover, so the spine lettering reads the right way up from the room.
+        rot = Matrix.Rotation(R(90 + jit), 3, "Z") @ Matrix.Rotation(R(-90), 3, "Y")
         dx = 0.006 * math.sin(k * 2.3) + spec.get("push", [0] * 20)[k]
         dy = 0.008 * math.cos(k * 1.7)
         _set(ob, rot, spec.get("scale", [1.0] * 20)[k])

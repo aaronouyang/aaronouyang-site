@@ -8,11 +8,12 @@ const fragment = /* glsl */ `
   varying vec2 vUv;
   float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
   void main() {
-    // Tube curvature, then crop the 16:9 picture to fill a 4:3 tube.
+    // Tube curvature, then the 16:9 picture letterboxed on the 4:3 tube so titles are not cropped.
     vec2 c = vUv - 0.5;
     vec2 uv = 0.5 + c * ( 1.0 + 0.16 * dot( c, c ) );
-    vec2 pic = vec2( ( uv.x - 0.5 ) * 0.75 + 0.5, uv.y );
+    vec2 pic = vec2( uv.x, ( uv.y - 0.5 ) / 0.75 + 0.5 );
     float inside = step( 0.0, uv.x ) * step( uv.x, 1.0 ) * step( 0.0, uv.y ) * step( uv.y, 1.0 );
+    float bars = step( 0.0, pic.y ) * step( pic.y, 1.0 );
     float tear = change * ( hash( vec2( floor( uv.y * 40.0 ), floor( time * 30.0 ) ) ) - 0.5 ) * 0.25;
     vec3 col = vec3(
       texture2D( map, pic + vec2( 0.0025 + tear, 0.0 ) ).r,
@@ -20,7 +21,7 @@ const fragment = /* glsl */ `
       texture2D( map, pic - vec2( 0.0025 - tear, 0.0 ) ).b );
     float snow = hash( uv * 420.0 + fract( time * 13.0 + seed ) * 97.0 );
     vec3 noise = vec3( 0.35, 0.62, 0.6 ) * ( 0.25 + 0.75 * snow );
-    col = mix( noise, col, ready * ( 1.0 - change * 0.85 ) );
+    col = mix( noise, col * bars, ready * ( 1.0 - change * 0.85 ) );
     col *= 0.82 + 0.18 * sin( uv.y * 300.0 );
     col *= 1.0 - 0.55 * dot( c, c ) * 1.6;
     col *= 0.96 + 0.04 * sin( time * 9.0 + seed * 20.0 );

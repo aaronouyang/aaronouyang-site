@@ -276,7 +276,7 @@ def textured(name, tex, tile=2.0, tint="#ffffff", rough=1.0, rough_add=0.0, bump
         wet = pr.outputs["Result"]
         dark = n.new("ShaderNodeMixRGB")
         dark.blend_type = "MULTIPLY"
-        dark.inputs["Color2"].default_value = (0.35, 0.35, 0.36, 1)
+        dark.inputs["Color2"].default_value = (0.3, 0.3, 0.31, 1)
         link(wet, dark.inputs["Fac"])
         link(color, dark.inputs["Color1"])
         color = dark.outputs["Color"]

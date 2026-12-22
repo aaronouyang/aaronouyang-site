@@ -73,7 +73,7 @@ SHEET_NOTES = {
 }
 
 # Light levels (Blender watts, world strength). One place to rebalance the mood.
-LIGHT = dict(pendant=8000, pendant_up=600, street=1100, sky=0.5)
+LIGHT = dict(pendant=6500, pendant_up=300, street=2400, sky=0.25)
 PENDANT_TOP = 4.5   # where the lamp cords meet the roof structure
 
 # Cameras: name -> (position, look-at, lens mm). "hero" matches ref/concept.png.
@@ -85,7 +85,7 @@ CAMERAS = {
     # Close-ups the camera flies to when a section is opened (spot_<section id>).
     "spot_about": ((-1.5, 1.5, 1.5), (1.45, 6.2, 0.6), 28.0),
     "spot_projects": ((-2.9, 3.25, 1.72), (-4.02, 3.25, 0.93), 32.0),
-    "spot_writing": ((-3.0, 1.7, 1.45), (-4.1, 1.95, 1.0), 40.0),
+    "spot_writing": ((-2.75, 1.45, 1.55), (-4.05, 2.0, 1.02), 38.0),
     "spot_videos": ((-2.3, 9.6, 1.45), (-3.25, 11.25, 1.25), 40.0),
     "spot_three": ((2.2, 3.3, 1.35), (3.9, 3.3, 1.0), 40.0),
     "spot_contact": ((2.4, 3.1, 1.7), (4.5, 3.2, 1.65), 30.0),

@@ -2,6 +2,8 @@
 
 Next.js (App Router) personal site. `npm run dev`, `npm run build`, `npm run lint`, `npm test`.
 
+`DESIGN.md` and `PRODUCT.md` describe the look on `main` (serif monograph). On this branch the look is the garage: tokens in `app/globals.css`, the garage interface in `app/garage/garage.css`.
+
 ## 3D scene work (tools/garage)
 
 The home page is a 3D garage built in Blender and shown with Three.js. These rules come from what has worked; add to them when something is corrected.

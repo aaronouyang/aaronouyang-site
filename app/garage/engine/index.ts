@@ -73,7 +73,7 @@ function bakedSurface(material: THREE.MeshStandardMaterial) {
 
 /** Final grade in display space: a little contrast, cool shadows, warm highlights, vignette and grain. */
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.035 }, vignette: { value: 0.42 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.02 }, vignette: { value: 0.48 } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float time; uniform float grain; uniform float vignette;
@@ -82,7 +82,7 @@ const GradeShader = {
     void main() {
       vec3 c = texture2D( tDiffuse, vUv ).rgb;
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.42 );
+      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.52 );
       c += vec3( -0.012, 0.004, 0.02 ) * ( 1.0 - smoothstep( 0.0, 0.45, l ) );
       c += vec3( 0.02, 0.008, -0.016 ) * smoothstep( 0.45, 1.0, l );
       vec2 v = vUv - 0.5;
@@ -103,7 +103,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const { callbacks } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.22;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -164,7 +164,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     const material = bakedSurface(new THREE.MeshStandardMaterial({
       map: color, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0,
       lightMap: light, lightMapIntensity: manifest.light_range * Math.PI,
-      envMap: environment, envMapIntensity: 1, color: color ? 0xffffff : 0x555555,
+      envMap: environment, envMapIntensity: 0.75, color: color ? 0xffffff : 0x555555,
       // Hovering an object lifts its own colour a little.
       emissiveMap: color, emissive: 0xffffff, emissiveIntensity: 0,
     }));
@@ -187,9 +187,9 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       tubes.push(mesh);
     } else {
       // Glowing parts are not baked: draw them at their own brightness and let bloom do the rest.
-      const glow = new THREE.MeshBasicMaterial({
-        color: source.emissive?.clone().multiplyScalar(Math.min(source.emissiveIntensity ?? 1, 8)) ?? 0xffffff,
-      });
+      // Compress the authored strengths: a bulb should bloom, not burn a white hole in the picture.
+      const strength = 1 + Math.log2(1 + (source.emissiveIntensity ?? 1)) * 0.42;
+      const glow = new THREE.MeshBasicMaterial({ color: source.emissive?.clone().multiplyScalar(strength) ?? 0xffffff });
       mesh.material = glow;
       disposables.push(glow);
       if (/neon_(teal|warm)/.test(mesh.name)) {
@@ -367,7 +367,11 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     const k = first || intro > 0 ? 1 : 1 - Math.exp(-2.6 * dt);
     pos.lerp(wantPos, k);
     look.lerp(wantLook, k);
-    lens += (view.lens - lens) * k;
+    // With the card open the subject has to fit the part of the frame the card leaves free.
+    const free = focus ? (width >= PANEL_WIDE ? (width - panelWidth(width)) / width : 0.8) : 1;
+    lens += (view.lens * free - lens) * k;
+    bloom.strength += ((focus ? 0.3 : 0.5) - bloom.strength) * k;
+    bloom.threshold += ((focus ? 0.9 : 0.82) - bloom.threshold) * k;
     first = false;
     camera.position.copy(pos);
     camera.lookAt(look);
@@ -376,8 +380,10 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     // Slide the picture out from under the reading panel.
     let wantX = 0, wantY = 0;
     if (focus) {
-      if (width >= PANEL_WIDE) wantX = panelWidth(width) / 2;
-      else wantY = height * 0.24;
+      if (width >= PANEL_WIDE) {
+        wantX = panelWidth(width) / 2;
+        wantY = 26; // clear of the row of tape labels
+      } else wantY = height * 0.24;
     }
     const s = 1 - Math.exp(-3 * dt);
     shiftX += (wantX - shiftX) * s;
