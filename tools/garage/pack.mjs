@@ -16,7 +16,7 @@ let bytes = 0;
 for (const file of readdirSync(src).filter((f) => f.endsWith(".png"))) {
   const kind = file.replace(/\.png$/, "").split("_").pop();
   // Light maps hold smooth gradients in the darks, where lossy blocks show first.
-  const quality = kind === "light" ? 92 : kind === "color" ? 84 : 80;
+  const quality = kind === "light" ? 92 : kind === "color" ? 84 : kind === "normal" ? 88 : 80;
   const out = join(dst, "tex", file.replace(/\.png$/, ".webp"));
   const image = sharp(join(src, file));
   const { width } = await image.metadata();

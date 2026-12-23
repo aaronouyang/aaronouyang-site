@@ -79,7 +79,7 @@ SPEC = {
         hem_rows=4, hem_shrink=0.28,
     ),
     "cover_post": dict(subdivide=1, tris=40000, smooth=0.15),
-    "look": dict(cover="#a8a499", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
+    "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
                  hem_dark="#8f8a80", dust=0.45,
                  tyre="#141414", rim="#2a2b2e", under="#0c0c0c"),
 }

@@ -1,7 +1,7 @@
 """Numbers for the garage: room size, where everything sits, cameras, lights.
 
 Metres. +Y is into the garage, +X is right, Z is up. Rotations are degrees about Z.
-The viewer stands outside the open front (negative Y) looking in.
+The viewer stands inside, toward the closed front door (negative Y), looking down the length of the room.
 """
 
 ROOM = dict(
@@ -10,10 +10,22 @@ ROOM = dict(
     eave=3.7,       # wall height at the sides
     ridge=5.1,      # roof peak along the centre line
     wall=0.3,       # wall thickness
-    opening=3.68,   # clear height of the front opening
-    apron=7.0,      # concrete outside the front
+    front=8.0,      # the room carries on this far past y = 0, behind the camera, to a closed door
 )
 TRUSS_Y = [1.2, 3.6, 6.0, 8.4, 10.8]
+TRUSS_Y_FRONT = [-1.2, -3.6, -6.0]      # behind and above the camera
+# Concrete piers under the trusses. Listed ones stand 0.1 m proud; the rest are flush, because things hang on them.
+PIERS_PROUD = {-1: [-6.0, -3.6, -1.2, 6.0, 8.4, 10.8], 1: [-6.0, -3.6, -1.2, 6.0]}
+PIER = dict(width=0.44, proud=0.1, top=2.88)
+
+# Glazing in the roof slopes: side (-1 left, 1 right), y range, and whether the sun gets through ("dim" ones are
+# filthy or tarped: they glow but throw no beam). x0..x1 is the distance from the ridge line.
+SKYLIGHT = dict(x0=1.1, x1=3.1, panes=(4, 2), bar=0.035)
+SKYLIGHTS = [
+    (-1, -3.42, -1.38, "sun"), (-1, 1.38, 3.42, "sun"), (-1, 3.78, 5.82, "dim"), (-1, 6.18, 8.22, "sun"), (-1, 8.58, 10.62, "dim"),
+    (1, -3.42, -1.38, "dim"), (1, 1.38, 3.42, "dim"), (1, 3.78, 5.82, "sun"), (1, 6.18, 8.22, "dim"), (1, 8.58, 10.62, "sun"),
+]
+WINDOW = dict(x0=-2.3, x1=2.3, z0=2.62, z1=3.5, panes=(10, 2), bar=0.03)   # high in the back wall
 
 # Hanging lamps: (x, y). They hang between trusses.
 PENDANTS = [(-2.1, 2.4), (2.1, 4.8), (-2.1, 7.2), (2.1, 9.6)]
@@ -73,15 +85,18 @@ SHEET_NOTES = {
 }
 
 # Light levels (Blender watts, world strength). One place to rebalance the mood.
-LIGHT = dict(pendant=6500, pendant_up=300, street=2400, sky=0.25)
+# The sun is the key light; everything else is there to be found in its shadows.
+SUN = dict(travel=(0.802, -0.392, -1.0), strength=40.0, color="#fff0dc", angle=1.0)
+LIGHT = dict(pendant=520, pendant_front=300, pendant_up=8, skylight=13, dim=4, window=7, books=38, sky_color="#c9dcf2")
 PENDANT_TOP = 4.5   # where the lamp cords meet the roof structure
 
 # Cameras: name -> (position, look-at, lens mm). "hero" matches ref/concept.png.
 CAMERAS = {
-    "hero": ((0.15, -5.8, 1.8), (0.0, 6.0, 1.6), 24.0),
+    "hero": ((0.1, -5.7, 1.75), (0.0, 6.0, 1.85), 24.0),
     "top": ((0.0, 5.0, 26.0), (0.0, 5.01, 0.0), 30.0),
     "bench": ((-1.9, 2.2, 1.75), (-4.1, 3.3, 1.05), 28.0),
     "right": ((1.2, 2.2, 1.6), (4.3, 4.6, 1.2), 26.0),
+    "left_wall": ((1.0, 4.0, 1.7), (-4.5, 6.2, 1.8), 24.0),
     # Close-ups the camera flies to when a section is opened (spot_<section id>).
     "spot_about": ((-1.5, 1.5, 1.5), (1.45, 6.2, 0.6), 28.0),
     "spot_projects": ((-2.9, 3.25, 1.72), (-4.02, 3.25, 0.93), 32.0),

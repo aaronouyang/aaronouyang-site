@@ -30,7 +30,7 @@ SPEC = {
         head=(0.24, 0.06, 0.19), lens=(0.205, 0.155), fins=9, fin=(0.004, 0.025, 0.17),
         handle=(0.07, 0.008), jbox=(0.07, 0.045, 0.11), jbox_z=0.86,
         color="#e0a800", lens_color="#fff4e0", lens_emit=22.0, rim=(0.012, 0.008),
-        light_power=110.0, light_color="#ffd9a8", light_angle=75.0, light_blend=0.5, light_radius=0.08,
+        light_power=70.0, light_color="#ffd9a8", light_angle=75.0, light_blend=0.5, light_radius=0.08,
         cable_r=0.005, cable_off=0.045,
         # floor route of the cable, mast base to the left wall (z = cable radius, lying on the floor)
         cable_floor=[(-0.42, 5.06), (-0.78, 4.9), (-1.12, 4.98), (-1.32, 5.22), (-1.25, 5.5), (-1.42, 5.72),

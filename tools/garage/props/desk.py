@@ -37,7 +37,7 @@ SPEC = {
     "screen_color": "#62d8d2",
     "screen_emit": 1.5,         # 6.0 clips to white under AgX; 1.5 keeps the teal
     # Light in front of the stack, hidden from the camera.
-    "glow": dict(loc=(-3.22, 10.98, 1.24), size=(0.9, 0.6), power=75.0, color="#58d6d0", rot=(90, 0, 200)),
+    "glow": dict(loc=(-3.22, 10.98, 1.24), size=(0.9, 0.6), power=13.0, color="#58d6d0", rot=(90, 0, 200)),
     # Desk dressing.
     "laptop": dict(x=-2.42, y=10.96, rz=-8.0, scale=0.5, decimate=0.6),
     "laptop_glass": dict(x=0.0, z=0.3295, y=0.207, w=0.448, h=0.367),   # asset frame, before scale

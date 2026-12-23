@@ -9,16 +9,20 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { GarageCallbacks, GarageContent, GarageHandle, SectionId } from "../types";
 import { createAtmosphere, type LightInfo } from "./fx";
+import { HazePass, type HazeInfo } from "./haze";
 import { createScreens } from "./screens";
 
 type Vec3 = [number, number, number];
 type View = { position: Vec3; target: Vec3; lens: number };
 type Manifest = {
-  groups: Record<string, { tris: number; size: number }>;
+  groups: Record<string, { tris: number; size: number; normal?: boolean }>;
   light_range: number;
   views: Record<string, View>;
   hotspots: Record<string, { center: Vec3; half: Vec3; groups: string[] }>;
   lights?: LightInfo[];
+  haze: HazeInfo;
+  /** The room as a box for reflections, and where the reflection panorama was taken. */
+  room: { min: Vec3; max: Vec3; probe: Vec3 };
 };
 
 export type GarageOptions = { content: GarageContent; callbacks: GarageCallbacks; startAt?: SectionId | null };
@@ -30,10 +34,19 @@ const ENV_YAW = Math.PI / 2;
 const PANEL_WIDE = 900;
 const panelWidth = (w: number) => Math.min(560, w * 0.42) + Math.max(12, Math.min(28, w * 0.016));
 
-// The room the reflection probe was rendered in, in three.js space. Reflections are projected onto this box.
-const ROOM = { min: new THREE.Vector3(-4.5, 0, -12), max: new THREE.Vector3(4.5, 4.4, 0.4), probe: new THREE.Vector3(0.2, 1.5, -5) };
-
-const iblSpecularOnly = THREE.ShaderChunk.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "");
+const bakedLight = THREE.ShaderChunk.lights_fragment_maps
+  // Light maps store the square root of the light, to keep gradation in deep shadow. See encode_light in bake.py.
+  .replace("lightMapTexel.rgb * lightMapIntensity", "lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity")
+  .replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "")
+  // A surface no light reaches is also hidden from most of what it would mirror. Without this, reflections
+  // glow in corners and under benches and the picture loses its blacks.
+  .replace(
+    "vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );",
+    `vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+    #ifdef USE_LIGHTMAP
+      iblRadiance *= mix( smoothstep( 0.0, 0.32, dot( irradiance, vec3( 0.333 ) ) * 0.318 ), 1.0, 0.18 + 0.5 * pow( 1.0 - clamp( material.roughness, 0.0, 1.0 ), 4.0 ) );
+    #endif`,
+  );
 const boxedReflections = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
   "reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );",
   "reflectVec = garageBox( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ) );",
@@ -43,11 +56,11 @@ const boxedReflections = THREE.ShaderChunk.envmap_physical_pars_fragment.replace
  * Baked surfaces already carry all their diffuse light, so the environment map is used for
  * reflections only, and those are projected onto the room's walls so they land where they should.
  */
-function bakedSurface(material: THREE.MeshStandardMaterial) {
+function bakedSurface(material: THREE.MeshStandardMaterial, room: Manifest["room"]) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.garageMin = { value: ROOM.min };
-    shader.uniforms.garageMax = { value: ROOM.max };
-    shader.uniforms.garageProbe = { value: ROOM.probe };
+    shader.uniforms.garageMin = { value: new THREE.Vector3(...room.min) };
+    shader.uniforms.garageMax = { value: new THREE.Vector3(...room.max) };
+    shader.uniforms.garageProbe = { value: new THREE.Vector3(...room.probe) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vGaragePos;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvGaragePos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
@@ -66,31 +79,12 @@ function bakedSurface(material: THREE.MeshStandardMaterial) {
         }`,
       )
       .replace("#include <envmap_physical_pars_fragment>", boxedReflections)
-      .replace("#include <lights_fragment_maps>", iblSpecularOnly);
+      .replace("#include <lights_fragment_maps>", bakedLight);
   };
   return material;
 }
 
-/**
- * Runs straight after the scene render. Bloom blurs across many pixels, so a single invalid or runaway
- * value would spread into a large black block; this replaces any such pixel before it gets that far.
- */
-const SanitizeShader = {
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    varying vec2 vUv;
-    void main() {
-      vec3 c = texture2D( tDiffuse, vUv ).rgb;
-      // Comparisons with NaN are always false, so this passes only finite, non-negative values.
-      bvec3 ok = bvec3( c.r >= 0.0 && c.r < 1e4, c.g >= 0.0 && c.g < 1e4, c.b >= 0.0 && c.b < 1e4 );
-      c = vec3( ok.r ? c.r : 0.0, ok.g ? c.g : 0.0, ok.b ? c.b : 0.0 );
-      gl_FragColor = vec4( min( c, vec3( 48.0 ) ), 1.0 );
-    }`,
-};
-
-/** Final grade in display space: a little contrast, cool shadows, warm highlights, vignette and grain. */
+/** Final grade in display space. */
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.02 }, vignette: { value: 0.48 } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
@@ -99,11 +93,14 @@ const GradeShader = {
     varying vec2 vUv;
     float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
     void main() {
-      vec3 c = texture2D( tDiffuse, vUv ).rgb;
+      vec3 c = clamp( texture2D( tDiffuse, vUv ).rgb, 0.0, 1.0 );
+      // Film-style curve: a firm toe so shadows go properly dark, a long shoulder so windows burn out softly.
+      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.6 );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.52 );
-      c += vec3( -0.012, 0.004, 0.02 ) * ( 1.0 - smoothstep( 0.0, 0.45, l ) );
-      c += vec3( 0.02, 0.008, -0.016 ) * smoothstep( 0.45, 1.0, l );
+      // Colour thins out in the shadows; what is left leans cool, against warm highlights.
+      c = mix( vec3( l ), c, mix( 0.82, 1.08, smoothstep( 0.02, 0.35, l ) ) );
+      c += vec3( -0.008, 0.003, 0.012 ) * ( 1.0 - smoothstep( 0.0, 0.4, l ) );
+      c *= mix( vec3( 1.0 ), vec3( 1.03, 1.0, 0.945 ), smoothstep( 0.35, 0.85, l ) );
       vec2 v = vUv - 0.5;
       c *= 1.0 - vignette * smoothstep( 0.25, 0.95, dot( v, v ) * 2.2 );
       c += ( hash( gl_FragCoord.xy + fract( time ) * 311.0 ) - 0.5 ) * grain;
@@ -134,7 +131,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const manifest: Manifest = await fetch(`${BASE}/manifest.json`).then((r) => r.json());
   const groupNames = Object.keys(manifest.groups);
   let done = 0;
-  const total = 2 + groupNames.length * 3;
+  const total = 2 + groupNames.length * 4;
   const step = () => callbacks.onProgress?.(Math.min(0.99, ++done / total));
 
   // Phones and low-memory machines get the half-size atlases: a quarter of the texture memory.
@@ -166,7 +163,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const [gltf, probe, ...maps] = await Promise.all([
     gltfLoader.loadAsync(`${BASE}/garage.glb`).then((g) => (step(), g)),
     new HDRLoader().loadAsync(`${BASE}/probe.hdr`).then((t) => (step(), t)),
-    ...groupNames.map((g) => Promise.all([tex(`${g}_color`, true), tex(`${g}_orm`, false), tex(`${g}_light`, true)])),
+    ...groupNames.map((g) => Promise.all([tex(`${g}_color`, true), tex(`${g}_orm`, false), tex(`${g}_light`, true), manifest.groups[g].normal ? tex(`${g}_normal`, false) : (step(), null)])),
   ]);
 
   // Reflections come from a panorama rendered inside the room.
@@ -179,14 +176,16 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // ---- materials: baked colour, roughness/metal and light share one atlas per group
   const baked = new Map<string, THREE.MeshStandardMaterial>();
   groupNames.forEach((g, i) => {
-    const [color, orm, light] = maps[i];
+    const [color, orm, light, normal] = maps[i];
     const material = bakedSurface(new THREE.MeshStandardMaterial({
       map: color, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0,
       lightMap: light, lightMapIntensity: manifest.light_range * Math.PI,
-      envMap: environment, envMapIntensity: 0.75, color: color ? 0xffffff : 0x555555,
+      envMap: environment, envMapIntensity: 1, color: color ? 0xffffff : 0x555555,
       // Hovering an object lifts its own colour a little.
       emissiveMap: color, emissive: 0xffffff, emissiveIntensity: 0,
-    }));
+      // No tangents in the file, so three derives them from the UVs, whose v runs the other way.
+      normalMap: normal, normalScale: new THREE.Vector2(1, -1),
+    }), manifest.room);
     material.envMapRotation.set(0, ENV_YAW, 0);
     baked.set(`bake_${g}`, material);
   });
@@ -207,7 +206,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     } else {
       // Glowing parts are not baked: draw them at their own brightness and let bloom do the rest.
       // Compress the authored strengths: a bulb should bloom, not burn a white hole in the picture.
-      const strength = 1 + Math.log2(1 + (source.emissiveIntensity ?? 1)) * 0.42;
+      const strength = /pane_sun/.test(source.name) ? 2.6 : /pane_dim/.test(source.name) ? 1.15 : /bulb/.test(source.name) ? 6 : 1 + Math.log2(1 + (source.emissiveIntensity ?? 1)) * 0.42;
       const glow = new THREE.MeshBasicMaterial({ color: source.emissive?.clone().multiplyScalar(strength) ?? 0xffffff });
       mesh.material = glow;
       disposables.push(glow);
@@ -222,7 +221,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   scene.add(gltf.scene);
   tubes.sort((a, b) => a.name.localeCompare(b.name));
   const screens = createScreens(tubes, options.content);
-  const atmosphere = createAtmosphere(manifest.lights ?? []);
+  const atmosphere = createAtmosphere(manifest.lights ?? [], manifest.haze);
   scene.add(atmosphere.group);
 
   // ---- hotspots
@@ -261,13 +260,16 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const pointer = { x: 0, y: 0, sx: 0, sy: 0, inside: false, px: 0, py: 0 };
   // Dragging turns the head; it eases back when let go on a mouse, and stays put on touch.
   const drag = { active: false, touch: false, yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, lastX: 0, lastY: 0 };
-  // The opening move: start a few steps back in the street and walk up to the door.
+  // The opening move: a slow step forward into the room.
   let intro = options.startAt ? 0 : 1;
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1),
+  }));
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new ShaderPass(SanitizeShader));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.65, 0.82);
+  const haze = new HazePass(camera, manifest.haze, lean ? 12 : 20);
+  composer.addPass(haze);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.7, 1.2);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
@@ -380,8 +382,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     if (intro > 0) {
       intro = Math.max(0, intro - dt / 4.2);
       const back = intro * intro * (3 - 2 * intro);
-      wantPos.z += back * 3.4;
-      wantPos.y += back * 0.5;
+      wantPos.z += back * 1.7;
+      wantPos.y += back * 0.25;
     }
 
     const k = first || intro > 0 ? 1 : 1 - Math.exp(-2.6 * dt);
@@ -390,8 +392,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     // With the card open the subject has to fit the part of the frame the card leaves free.
     const free = focus ? (width >= PANEL_WIDE ? (width - panelWidth(width)) / width : 0.8) : 1;
     lens += (view.lens * free - lens) * k;
-    bloom.strength += ((focus ? 0.3 : 0.5) - bloom.strength) * k;
-    bloom.threshold += ((focus ? 0.9 : 0.82) - bloom.threshold) * k;
+    bloom.strength += ((focus ? 0.08 : 0.1) - bloom.strength) * k;
     first = false;
     camera.position.copy(pos);
     camera.lookAt(look);
@@ -426,6 +427,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     grade.uniforms.time.value = time;
     screens.update(time, dt);
     atmosphere.update(time, dt);
+    haze.march.uniforms.time.value = time;
     // Neon hums: mostly steady, with the odd stutter in the warm tube.
     neon.forEach((m, i) => {
       const stutter = i === neon.length - 1 && Math.sin(time * 0.9) > 0.985 ? 0.35 + 0.65 * Math.round(Math.sin(time * 61)) : 1;
@@ -453,7 +455,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   frame = requestAnimationFrame(tick);
 
   if (process.env.NODE_ENV !== "production") {
-    (window as unknown as { __garage: unknown }).__garage = { THREE, scene, camera, renderer, manifest, bloom, baked, atmosphere };
+    (window as unknown as { __garage: unknown }).__garage = { THREE, scene, camera, renderer, manifest, bloom, baked, atmosphere, haze, grade };
   }
 
   return {
@@ -477,6 +479,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       atmosphere.dispose();
       for (const t of textures) t.dispose();
       for (const m of baked.values()) m.dispose();
+      haze.dispose();
       composer.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

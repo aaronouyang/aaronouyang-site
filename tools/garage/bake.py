@@ -4,7 +4,7 @@
 
 For every bake group (the `group` tag on objects) this writes three textures that share one
 UV atlas: colour, ORM (G = roughness, B = metalness) and light (path-traced diffuse light,
-encoded as sRGB of value / LIGHT_RANGE). Geometry goes to work/out/garage.glb with one
+encoded as sRGB of sqrt(value / LIGHT_RANGE); the site squares it back) and, for surfaces with relief, a normal map. Geometry goes to work/out/garage.glb with one
 material per group and no embedded textures; the site loads the textures by group name.
 """
 import math
@@ -17,16 +17,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import kit  # noqa: E402
 
 OUT = os.path.join(kit.WORK, "out")
-LIGHT_RANGE = 6.0  # brightest light value the 8-bit lightmap can hold
+LIGHT_RANGE = 14.0  # brightest light value the 8-bit lightmap can hold
 
 # Object groups are merged into a handful of atlases. Anything unlisted lands in "props".
 ATLAS = {
-    "shell": "shell", "shell_decals": "shell",
+    "shell": "shell", "floor": "floor", "shell_decals": "floor",
     "structure": "structure", "services": "structure", "lamps": "structure", "fixtures": "structure", "neon": "structure",
     "bench": "left", "desk": "left",
     "rightwall": "right", "shelves": "right",
@@ -36,7 +36,8 @@ ATLAS = {
 }
 # Texture sizes per atlas: (colour, orm, light). Anything unlisted uses DEFAULT.
 SIZES = {
-    "shell": (4096, 2048, 4096),
+    "shell": (4096, 2048, 2048),
+    "floor": (4096, 2048, 4096),
     "car": (2048, 1024, 2048),
     "left": (2048, 1024, 2048),
     "hero_writing": (1024, 512, 512),
@@ -44,7 +45,9 @@ SIZES = {
     "hero_3d": (1024, 512, 512),
 }
 DEFAULT = (2048, 1024, 1024)
-HERO_VIEW = (0.15, -5.8, 1.8)
+# Atlases that also get a tangent-space normal map: size. Relief is what makes reflections break up like real surfaces.
+NORMALS = {"shell": 2048, "floor": 2048, "left": 1024, "right": 1024, "props": 1024, "car": 1024}
+HERO_VIEW = (0.1, -5.7, 1.75)
 ROOM_CENTRE = (0.0, 6.0, 1.8)
 # Extra texel density for things the camera gets close to.
 WEIGHT = {"sheet_": 6.0}
@@ -294,13 +297,49 @@ def save_png(img, path):
     img.save()
 
 
+def denoise(img):
+    """Cycles ignores its denoiser when baking, so run the finished light map through the compositor's."""
+    w, h = img.size
+    src, dst = os.path.join(kit.WORK, "light_in.exr"), os.path.join(kit.WORK, "light_out.exr")
+    img.filepath_raw, img.file_format = src, "OPEN_EXR"
+    img.save()
+    sc = bpy.data.scenes.new("denoise")
+    tree = bpy.data.node_groups.new("denoise", "CompositorNodeTree")
+    sc.compositing_node_group = tree
+    load, dn, out = (tree.nodes.new(t) for t in ("CompositorNodeImage", "CompositorNodeDenoise", "NodeGroupOutput"))
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    load.image = bpy.data.images.load(src, check_existing=False)
+    load.image.colorspace_settings.name = "Non-Color"
+    tree.links.new(load.outputs[0], dn.inputs["Image"])
+    tree.links.new(dn.outputs[0], out.inputs[0])
+    sc.render.engine, sc.cycles.samples = "CYCLES", 1
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, 100
+    sc.render.image_settings.file_format, sc.render.image_settings.color_depth = "OPEN_EXR", "32"
+    sc.view_settings.view_transform = "Standard"
+    sc.render.filepath, sc.render.use_compositing = dst, True
+    sc.camera = bpy.data.objects.new("denoise_cam", bpy.data.cameras.new("denoise_cam"))
+    sc.collection.objects.link(sc.camera)
+    bpy.ops.render.render(write_still=True, scene=sc.name)
+    result = bpy.data.images.load(dst, check_existing=False)
+    result.colorspace_settings.name = "Non-Color"
+    px = np.zeros(w * h * 4, dtype=np.float32)
+    result.pixels.foreach_get(px)
+    img.pixels.foreach_set(px)
+    for im in (load.image, result):
+        bpy.data.images.remove(im)
+    bpy.data.objects.remove(sc.camera)
+    bpy.data.scenes.remove(sc)
+    bpy.data.node_groups.remove(tree)
+
+
 def encode_light(img, path):
     """Float light -> 8-bit, storing sRGB(value / LIGHT_RANGE) so the browser decodes it back to linear."""
     w, h = img.size
     px = np.zeros(w * h * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
     px = px.reshape(-1, 4)
-    v = np.clip(px[:, :3] / LIGHT_RANGE, 0.0, 1.0)
+    # The extra square root spends the 8 bits where a high-contrast scene needs them: in the shadows.
+    v = np.sqrt(np.clip(px[:, :3] / LIGHT_RANGE, 0.0, 1.0))
     enc = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
     out = bpy.data.images.new("__enc", w, h, alpha=False)
     out.colorspace_settings.name = "Non-Color"
@@ -343,6 +382,9 @@ def split_emitters(objs):
 PROBE_MAX = 6.0  # radiance ceiling for the reflection probe, so a bare bulb cannot swamp every reflection
 
 
+PROBE_AT = (-0.9, 1.6, 1.6)  # clear floor, away from the work light and the car; the site reads this from the manifest
+
+
 def render_probe(samples):
     """A panorama from the middle of the room, for glossy surfaces to mirror."""
     scene = bpy.context.scene
@@ -353,7 +395,7 @@ def render_probe(samples):
     cam_data.type = "PANO"
     cam_data.panorama_type = "EQUIRECTANGULAR"
     probe = bpy.data.objects.new("probe", cam_data)
-    probe.location = (0.2, 5.0, 1.5)
+    probe.location = PROBE_AT
     probe.rotation_euler = (math.radians(90), 0, 0)
     scene.collection.objects.link(probe)
     scene.camera = probe
@@ -448,6 +490,15 @@ def main():
             if not o.get("one_texel"):
                 unit_uvs(o)
         density, used = atlas_uvs(objs, csize)
+        # Bake in world space, or world-scale textures shift and stretch with whichever object the others join onto.
+        for o in objs:
+            flipped = o.matrix_world.determinant() < 0
+            o.data.transform(o.matrix_world)
+            if flipped:
+                o.data.flip_normals()
+            o.parent = None
+            o.matrix_world = Matrix.Identity(4)
+        bpy.context.view_layer.update()
         base = objs[0]
         if len(objs) > 1:
             with bpy.context.temp_override(active_object=base, selected_editable_objects=objs, selected_objects=objs,
@@ -456,7 +507,7 @@ def main():
         base.name = f"g_{g}"
         base.data.uv_layers.active = base.data.uv_layers["atlas"]
         joined.append((g, base))
-        report[g] = dict(tris=kit.tris([base]), texels_per_m=round(density), fill=round(used, 2), size=csize)
+        report[g] = dict(normal=g in NORMALS, tris=kit.tris([base]), texels_per_m=round(density), fill=round(used, 2), size=csize)
         log(f"{g}: {report[g]} (uv {time.time() - t0:.1f}s)")
 
     for g, obj in joined:
@@ -482,6 +533,14 @@ def main():
             save_png(img, os.path.join(OUT, f"{g}_{channel}.png"))
             bpy.data.images.remove(img)
 
+        if g in NORMALS:
+            img = new_image(f"{g}_normal", int(NORMALS[g] * scale), color=False)
+            for m in mats:
+                bake_node(m, img)
+            bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", uv_layer="atlas", margin=8, use_clear=True)
+            save_png(img, os.path.join(OUT, f"{g}_normal.png"))
+            bpy.data.images.remove(img)
+
         # Light: diffuse direct + indirect, no surface colour.
         scene.cycles.samples = samples
         scene.cycles.use_denoising = True
@@ -489,6 +548,7 @@ def main():
         for m in mats:
             bake_node(m, img)
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="atlas", margin=8, use_clear=True)
+        denoise(img)
         peak = encode_light(img, os.path.join(OUT, f"{g}_light.png"))
         bpy.data.images.remove(img)
         log(f"{g}: baked in {time.time() - t0:.0f}s, light p99.5 = {peak:.2f}")
@@ -536,7 +596,16 @@ def main():
                           groups=sorted(h["groups"]))
     lamps = [dict(name=o.name, position=three(o.matrix_world.translation), color=[round(c, 4) for c in o.data.color],
                   power=round(o.data.energy, 1)) for o in scene.objects if o.type == "LIGHT"]
-    manifest = dict(groups=report, light_range=LIGHT_RANGE, views=views, hotspots=spots, lights=lamps)
+    # What the site needs to draw the haze: where the sun comes from and the holes it comes through.
+    import plan
+    room = plan.ROOM
+    sk, win = plan.SKYLIGHT, plan.WINDOW
+    haze = dict(travel=three(Vector(plan.SUN["travel"]).normalized()), ridge=room["ridge"],
+                slope=(room["ridge"] - room["eave"]) / (room["width"] / 2), x=[sk["x0"], sk["x1"]], panes=list(sk["panes"]),
+                skylights=[[side, -yb, -ya] for side, ya, yb, kind in plan.SKYLIGHTS if kind == "sun"],
+                window=dict(x=[win["x0"], win["x1"]], y=[win["z0"], win["z1"]], z=-room["depth"]))
+    box3 = dict(min=[-room["width"] / 2, 0, -room["depth"]], max=[room["width"] / 2, 4.6, room["front"]], probe=three(PROBE_AT))
+    manifest = dict(haze=haze, room=box3, groups=report, light_range=LIGHT_RANGE, views=views, hotspots=spots, lights=lamps)
     json.dump(manifest, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
 
 
