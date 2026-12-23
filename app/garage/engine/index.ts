@@ -2,14 +2,10 @@ import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { GarageCallbacks, GarageContent, GarageHandle, SectionId } from "../types";
 import { createAtmosphere, type LightInfo } from "./fx";
-import { HazePass, type HazeInfo } from "./haze";
+import type { HazeInfo } from "./haze";
+import { Picture } from "./picture";
 import { createScreens } from "./screens";
 
 type Vec3 = [number, number, number];
@@ -83,30 +79,6 @@ function bakedSurface(material: THREE.MeshStandardMaterial, room: Manifest["room
   };
   return material;
 }
-
-/** Final grade in display space. */
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.02 }, vignette: { value: 0.48 } },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float time; uniform float grain; uniform float vignette;
-    varying vec2 vUv;
-    float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-    void main() {
-      vec3 c = clamp( texture2D( tDiffuse, vUv ).rgb, 0.0, 1.0 );
-      // Film-style curve: a firm toe so shadows go properly dark, a long shoulder so windows burn out softly.
-      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.6 );
-      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      // Colour thins out in the shadows; what is left leans cool, against warm highlights.
-      c = mix( vec3( l ), c, mix( 0.82, 1.08, smoothstep( 0.02, 0.35, l ) ) );
-      c += vec3( -0.008, 0.003, 0.012 ) * ( 1.0 - smoothstep( 0.0, 0.4, l ) );
-      c *= mix( vec3( 1.0 ), vec3( 1.03, 1.0, 0.945 ), smoothstep( 0.35, 0.85, l ) );
-      vec2 v = vUv - 0.5;
-      c *= 1.0 - vignette * smoothstep( 0.25, 0.95, dot( v, v ) * 2.2 );
-      c += ( hash( gl_FragCoord.xy + fract( time ) * 311.0 ) - 0.5 ) * grain;
-      gl_FragColor = vec4( c, 1.0 );
-    }`,
-};
 
 /** Connections hiccup. Try a file a few times before giving up on the whole garage. */
 async function persist<T>(load: () => Promise<T>): Promise<T> {
@@ -273,17 +245,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // The opening move: a slow step forward into the room.
   let intro = options.startAt ? 0 : 1;
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1),
-  }));
-  composer.addPass(new RenderPass(scene, camera));
-  const haze = new HazePass(camera, manifest.haze, lean ? 12 : 20);
-  composer.addPass(haze);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.7, 1.2);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  const grade = new ShaderPass(GradeShader);
-  composer.addPass(grade);
+  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: 4 });
 
   // Sharpness gives way before smoothness: a machine that cannot keep up drops resolution a step at a time.
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -303,8 +265,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     height = Math.max(1, canvas.clientHeight);
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
-    composer.setPixelRatio(ratio);
-    composer.setSize(width, height);
+    picture.setSize(canvas.width, canvas.height);
     camera.aspect = width / height;
   };
   resize();
@@ -415,7 +376,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     // With the card open the subject has to fit the part of the frame the card leaves free.
     const free = focus ? (width >= PANEL_WIDE ? (width - panelWidth(width)) / width : 0.8) : 1;
     lens += (view.lens * free - lens) * k;
-    bloom.strength += ((focus ? 0.08 : 0.1) - bloom.strength) * k;
+    picture.bloom += ((focus ? 0.08 : 0.1) - picture.bloom) * k;
     first = false;
     camera.position.copy(pos);
     camera.lookAt(look);
@@ -447,10 +408,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       for (const m of materials) m.emissiveIntensity += (want - m.emissiveIntensity) * Math.min(1, dt * 8);
     }
     const time = now * 0.001;
-    grade.uniforms.time.value = time;
     screens.update(time, dt);
     atmosphere.update(time, dt);
-    haze.march.uniforms.time.value = time;
     // Neon hums: mostly steady, with the odd stutter in the warm tube.
     neon.forEach((m, i) => {
       const stutter = i === neon.length - 1 && Math.sin(time * 0.9) > 0.985 ? 0.35 + 0.65 * Math.round(Math.sin(time * 61)) : 1;
@@ -462,7 +421,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       callbacks.onHover?.(hovered, ((project.x + 1) / 2) * width, ((1 - project.y) / 2) * height);
     } else callbacks.onHover?.(null, 0, 0);
 
-    composer.render(dt);
+    picture.render(time);
   }
 
   let paused = false;
@@ -478,6 +437,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   document.addEventListener("visibilitychange", onVisibility);
 
   try {
+    // Shaders differ between drawing to a buffer and to the screen, so compile for the one that is used.
+    renderer.setRenderTarget(picture.target);
     await renderer.compileAsync(scene, camera);
   } catch {
     // The first frame compiles on demand instead.
@@ -487,7 +448,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   frame = requestAnimationFrame(tick);
 
   if (process.env.NODE_ENV !== "production") {
-    (window as unknown as { __garage: unknown }).__garage = { THREE, scene, camera, renderer, manifest, bloom, baked, atmosphere, haze, grade };
+    (window as unknown as { __garage: unknown }).__garage = { THREE, picture, scene, camera, renderer, manifest, baked, atmosphere };
   }
 
   return {
@@ -535,8 +496,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       atmosphere.dispose();
       for (const t of textures) t.dispose();
       for (const m of baked.values()) m.dispose();
-      haze.dispose();
-      composer.dispose();
+      picture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },
