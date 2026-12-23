@@ -151,9 +151,9 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const total = 2 + groupNames.length * 4;
   const step = () => callbacks.onProgress?.(Math.min(0.99, ++done / total));
 
-  // Phones and low-memory machines get the half-size atlases: a quarter of the texture memory.
+  // Low-memory machines get the half-size atlases: a quarter of the texture memory.
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  const lean = window.matchMedia("(pointer: coarse)").matches || memory <= 4 || Math.min(screen.width, screen.height) < 720;
+  const lean = memory <= 4 || Math.min(screen.width, screen.height) < 720;
   const texDir = lean ? "tex/half" : "tex";
   const textures: THREE.Texture[] = [];
   const loader = new THREE.TextureLoader();

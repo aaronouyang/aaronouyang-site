@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { chooseMode, rememberSection, stayPlain } from "../mode";
+import { chooseMode, garageAllowed, rememberSection, stayPlain } from "../mode";
 
 const stops: [string, string][] = [
   ["/projects", "projects"],
@@ -12,7 +12,7 @@ const stops: [string, string][] = [
   ["/3d", "three"],
 ];
 
-/** Header button that swaps the plain site for the 3D garage. */
+/** Header button that swaps the plain site for the 3D garage. Hidden on phones and tablets, in globals.css. */
 export default function GarageLink() {
   const pathname = usePathname();
   const router = useRouter();
@@ -20,7 +20,7 @@ export default function GarageLink() {
 
   // Every page but "/" exists only as a plain page, so being on one means this tab is in the plain site.
   useEffect(() => {
-    if (pathname === "/") return;
+    if (pathname === "/" || !garageAllowed()) return;
     stayPlain();
     router.prefetch("/");
   }, [pathname, router]);

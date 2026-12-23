@@ -15,7 +15,7 @@ The goal of this site is to act as a living portfolio, highlighting both technic
 
 ## The garage
 
-The home page opens as a 3D garage: each section of the site is an object in it (the covered car is About, the blueprint is Projects, the books are Writing, the televisions are Videos, the printer is 3D, the notice board is Contact). It mounts over the regular page, which stays in the HTML as the plain version, and is what visitors get with reduced motion on, without WebGL, or after choosing "plain site".
+The home page opens as a 3D garage: each section of the site is an object in it (the covered car is About, the blueprint is Projects, the books are Writing, the televisions are Videos, the printer is 3D, the notice board is Contact). It mounts over the regular page, which stays in the HTML as the plain version, and is all that phones and tablets ever get. It is also what visitors get with reduced motion on, without WebGL, or after choosing "plain site".
 
 - `app/garage/` is the experience: `GarageExperience.tsx` (menu, labels, job-card panels, mode switching) and `engine/` (Three.js viewer for the baked scene, plus live sun shafts and dust).
 - `app/content.ts` is the shared copy for the plain pages and the panels.

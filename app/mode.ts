@@ -4,6 +4,15 @@ const KEY = "site-mode";
 const AT_KEY = "garage-at";
 
 /**
+ * Phones and tablets only ever get the plain site: the garage is too heavy for them. The inline script in
+ * app/layout.tsx decides, before anything is drawn, by whether touch is the main way of pointing (so a
+ * narrow window on a laptop, or a laptop with a touch screen, still gets the garage).
+ */
+export function garageAllowed() {
+  return document.documentElement.dataset.device !== "touch";
+}
+
+/**
  * Which version of the site this visitor is in. The garage and the plain site never link into each
  * other: the only crossings are "plain site" in the garage and the garage button in the plain header.
  *

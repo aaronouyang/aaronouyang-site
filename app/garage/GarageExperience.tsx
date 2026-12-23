@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { chooseMode, rememberSection, rememberedSection, savedMode } from "../mode";
+import { chooseMode, garageAllowed, rememberSection, rememberedSection, savedMode } from "../mode";
 import type { Video } from "../videos/data";
 import GaragePanel, { type GaragePost } from "./GaragePanel";
 import "./garage.css";
@@ -13,6 +13,8 @@ type Mode = "pending" | "plain" | "garage";
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
+  // Before anything else, so neither a shared garage link nor an old choice can bring it up.
+  if (!garageAllowed()) return { mode: "plain", at: null };
   const params = new URLSearchParams(window.location.search);
   const at = params.get("at");
   const saved = savedMode();
