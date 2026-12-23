@@ -47,10 +47,27 @@ export async function pictureTexture(url: string, options: { flipY?: boolean; sc
 
 /** Loads the baked atlases. `lean` keeps only half the resolution, for machines short of memory. */
 export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version: string, lean: boolean) {
-  const ktx = new KTX2Loader().setTranscoderPath(`${base}/basis/`).detectSupport(renderer).setWorkerLimit(3);
+  const unpacker = () => new KTX2Loader().setTranscoderPath(`${base}/basis/`).detectSupport(renderer).setWorkerLimit(3);
+  let ktx = unpacker();
+  const spent = new Set<KTX2Loader>();
+  const compressed = async (address: string) => {
+    const mine = ktx;
+    try {
+      return await mine.loadAsync(address);
+    } catch (error) {
+      // If its own code failed to download, the unpacker never tries again. Only a new one will.
+      spent.add(mine);
+      if (ktx === mine) ktx = unpacker();
+      throw error;
+    }
+  };
+  const retire = () => {
+    for (const old of [...spent, ktx]) old.dispose();
+    spent.clear();
+  };
   const all: THREE.Texture[] = [];
-  const finish = (t: THREE.Texture, anisotropy: number) => {
-    t.anisotropy = Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy());
+  const finish = (t: THREE.Texture) => {
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     all.push(t);
     return t;
   };
@@ -58,7 +75,7 @@ export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version
   return {
     async color(group: string, kind: string) {
       const t = kind === "ktx2"
-        ? await persist(() => ktx.loadAsync(url(`${group}_color`, kind)))
+        ? await persist(() => compressed(url(`${group}_color`, kind)))
         : await persist(() => pictureTexture(url(`${group}_color`, kind), { scale: lean ? 0.5 : 1 }));
       if (lean && kind === "ktx2" && t.mipmaps && t.mipmaps.length > 1) {
         t.mipmaps.shift();
@@ -66,19 +83,23 @@ export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version
         (t.image as { width: number; height: number }).width = top.width;
         (t.image as { width: number; height: number }).height = top.height;
       }
+      if (kind === "ktx2") t.onUpdate = () => {
+        t.mipmaps = []; // the graphics card has its copy
+        t.onUpdate = null;
+      };
       t.colorSpace = THREE.SRGBColorSpace;
-      return finish(t, 8);
+      return finish(t);
     },
     async light(group: string) {
       const t = await persist(() => pictureTexture(url(`${group}_light`, "webp"), { scale: lean ? 0.5 : 1 }));
       t.colorSpace = THREE.SRGBColorSpace;
-      return finish(t, 8);
+      return finish(t);
     },
     /** Two numbers per texel: roughness and metal, or the lean of the surface. */
     async pair(group: string, kind: "orm" | "normal") {
       const t = await persist(() => pictureTexture(url(`${group}_${kind}`, "webp"), { scale: lean ? 0.5 : 1 }));
       t.format = THREE.RGFormat;
-      return finish(t, 8);
+      return finish(t);
     },
     /** Hand everything to the graphics card a piece at a time, so the page never freezes. */
     async upload() {
@@ -86,10 +107,10 @@ export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version
         renderer.initTexture(t);
         await breathe();
       }
-      ktx.dispose();
+      retire();
     },
     dispose() {
-      ktx.dispose();
+      retire();
       for (const t of all) t.dispose();
     },
   };

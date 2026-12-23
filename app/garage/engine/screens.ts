@@ -34,14 +34,14 @@ const fragment = /* glsl */ `
 /** Puts the video thumbnails on the television tubes, cycling them with a burst of static. */
 export function createScreens(meshes: THREE.Mesh[], content: GarageContent): Screens {
   const textures: THREE.Texture[] = [];
-  let disposed = false;
+  let disposed = false, pending = content.screens.length;
   for (const item of content.screens) {
     const add = (t: THREE.Texture) => {
       if (disposed) return t.dispose();
       t.colorSpace = THREE.SRGBColorSpace;
       textures.push(t);
     };
-    pictureTexture(item.url).catch(() => persist(() => pictureTexture(item.fallback))).then(add, () => {}); // static, if neither loads
+    pictureTexture(item.url).catch(() => persist(() => pictureTexture(item.fallback))).then(add, () => {}).finally(() => pending--); // static, if neither loads
   }
 
   const tubes = meshes.map((mesh, i) => {
@@ -59,7 +59,8 @@ export function createScreens(meshes: THREE.Mesh[], content: GarageContent): Scr
       for (const tube of tubes) {
         const u = tube.material.uniforms;
         u.time.value = time;
-        if (textures.length === 0) continue;
+        // Static until there is a different picture for every tube, or no more are coming.
+        if (textures.length === 0 || (pending > 0 && textures.length < tubes.length)) continue;
         tube.next -= dt;
         if (tube.index < 0 || tube.next <= 0) {
           // Pick a picture no other tube is showing, if there is one.

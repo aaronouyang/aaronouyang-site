@@ -21,6 +21,7 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - **Everything is re-baked.** Source materials are only inputs: the web build uses baked atlases (colour, roughness/metal, light), so node complexity is free but texel density is not.
 - **Light and render are Cycles**, both previews and bakes. Mood lives in `SUN`, `LIGHT` and `SKYLIGHTS` in `plan.py`; wall, floor and cladding materials are layered in `surfaces.py`. The sun is the key; keep fills low, because contrast is the look.
 - **Live in the browser, not baked:** sun shafts (`app/garage/engine/haze.ts`), dust, bloom, grade. The haze works out its beams from the skylight positions the bake writes to the manifest, so it always matches the baked light.
+- **Speed is part of the look.** The picture is drawn by `app/garage/engine/picture.ts`: one full-size buffer, one full-size pass, everything soft at a fixed low resolution. Add effects to the final pass or a small buffer, never as another full-size pass. Budget at 3184x2046 on an M4 Pro: 4 ms of GPU time a frame, about 250 MB of textures, no main-thread block over 50 ms while loading.
 - **Commit before any big rebuild.**
 
 ## Lessons
@@ -37,6 +38,12 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Judge brightness from numbers, not the preview: the first lighting pass was about a third as bright and far cooler than the concept, and only a side-by-side pixel comparison showed it.
 - Black blocks on screen mean one invalid (NaN) pixel reached the bloom blur. The cause was `pow()` of a value that multisampling had extrapolated just below zero at an edge; it only showed as blocks on some GPUs. Clamp before `pow`, never call `smoothstep` with its edges reversed, and keep the sanitize pass ahead of bloom. To check, render the raw scene to a float target while moving the camera and count non-finite pixels.
 - Cycles ignores its denoiser when baking. `denoise()` in `bake.py` runs each light map through the compositor's instead; without it, walls come out speckled.
+- On a Retina screen the cost is how often each pixel is visited, not triangles or texture reads: the scene took 3.7 ms of a 12.9 ms frame, six full-screen effect passes took the rest.
+- To time the GPU, draw many times and then read a pixel back from the target that was drawn. Reading the screen after drawing to a buffer measures nothing.
+- `UnrealBloomPass` multiplies its strength by a hidden 3.
+- Shaders compiled for the screen are not the ones used for a buffer. Set the render target before `compileAsync`, or everything compiles again on the first frame.
+- Shrinking a baked map brings neighbouring pieces closer: fill the gaps first, average exactly 2x2, and keep anisotropy at 8 (a lower setting reads smaller copies, which bleed). Dark hairlines on floor joins are this.
+- `KTX2Loader` remembers a failed download of its own code for ever; retry with a new loader (`textures.ts`).
 - Light maps store the square root of the light. Shadows need the 8 bits more than highlights do.
 - Join objects only after applying their transforms, or object-space textures shift with whichever object the others are joined to.
 - Each object gets a square in the atlas, so split long walls and floors into roughly square pieces or most of the texture is wasted.

@@ -25,6 +25,6 @@ The home page opens as a 3D garage: each section of the site is an object in it 
   1. `node tools/garage/fetch_assets.mjs` downloads the CC0 Poly Haven props and textures listed in `assets.json`.
   2. `Blender -b --factory-startup -P tools/garage/build_scene.py -- --render hero` builds `work/garage.blend` and a check render.
   3. `Blender -b --factory-startup -P tools/garage/bake.py -- --samples 256` bakes colour, roughness/metal and path-traced light into atlases.
-  4. `node tools/garage/pack.mjs` compresses everything into `public/garage/`.
+  4. `node tools/garage/pack.mjs` compresses everything into `public/garage/`. It needs the Khronos `ktx` tool (KTX-Software 4.4 from github.com/KhronosGroup/KTX-Software/releases): put its `bin` and `lib` in `tools/garage/cache/ktx/`, or point the `KTX` variable at the program.
 - The blueprint in `tools/garage/textures/` was generated with `tools/garage/gen_image.mjs`. Lettering fonts are under the SIL Open Font License.
 - In development, `window.__garage` exposes the scene and camera for tuning.
