@@ -1,7 +1,11 @@
-"""The covered car: a low two-seat long-hood roadster in winter storage under a pale fabric dust cover.
+"""The covered car: a 2006 BMW Z4 M Roadster (E85) in winter storage, top down, under a pale fabric dust cover.
 
-The cover is a real cloth simulation: a flat sheet dropped onto a code-built collision body. The settled
-sheet is cached in cache/built/ keyed by a hash of the shape and cloth numbers, so a warm build only loads it.
+Only what shapes the cover is built, plus what shows below its hem: the wheels and a strip of Alpine White.
+Sizes are measured from the maker's dimension drawing (4113 x 1781 mm, wheelbase 2497).
+
+The cover is a real cloth simulation: a sheet cut to the car's own girth, dropped onto a code-built collision
+body. The settled sheet is cached in cache/built/ keyed by a hash of the shape and cloth numbers, so a warm
+build only loads it.
 
 Car frame (before placement): origin on the floor at the middle of the body, nose toward -Y, +X right.
 It is then rotated SPEC["place"]["rz"] degrees about Z and moved to (x, y).
@@ -24,6 +28,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import kit  # noqa: E402
 import plan  # noqa: E402
@@ -33,55 +38,48 @@ R = math.radians
 SPEC = {
     "place": dict(x=plan.CAR["x"], y=plan.CAR["y"], rz=plan.CAR["rz"]),
     # Body loft, nose to tail: (y, half width, underside z, shoulder z, top-edge z, centreline crown z).
-    # About 4.1 m long, 1.78 m wide, long hood, short tail.
     "body": dict(
         stations=[
-            (-2.05, 0.50, 0.34, 0.46, 0.55, 0.57),
-            (-1.98, 0.74, 0.22, 0.50, 0.62, 0.65),
-            (-1.75, 0.86, 0.16, 0.58, 0.72, 0.73),
-            (-1.22, 0.89, 0.15, 0.64, 0.80, 0.80),
-            (-0.70, 0.88, 0.15, 0.66, 0.85, 0.86),
-            (-0.20, 0.88, 0.15, 0.68, 0.89, 0.90),
-            (0.15, 0.88, 0.15, 0.69, 0.91, 0.92),
-            (0.70, 0.87, 0.15, 0.70, 0.92, 0.92),
-            (1.28, 0.89, 0.17, 0.70, 0.94, 0.95),
-            (1.70, 0.87, 0.22, 0.69, 0.93, 0.94),
-            (1.97, 0.77, 0.30, 0.66, 0.88, 0.89),
-            (2.05, 0.58, 0.40, 0.62, 0.84, 0.85),
+            (-2.075, 0.44, 0.25, 0.42, 0.57, 0.60),
+            (-1.98, 0.66, 0.18, 0.48, 0.66, 0.70),
+            (-1.88, 0.77, 0.17, 0.53, 0.71, 0.76),
+            (-1.67, 0.855, 0.16, 0.61, 0.77, 0.83),
+            (-1.213, 0.882, 0.16, 0.67, 0.83, 0.90),
+            (-0.80, 0.890, 0.17, 0.70, 0.86, 0.925),
+            (-0.50, 0.885, 0.17, 0.71, 0.87, 0.915),
+            (0.00, 0.868, 0.17, 0.72, 0.87, 0.885),
+            (0.60, 0.868, 0.17, 0.72, 0.87, 0.875),
+            (1.00, 0.882, 0.17, 0.73, 0.89, 0.93),
+            (1.284, 0.889, 0.18, 0.73, 0.91, 0.96),
+            (1.60, 0.880, 0.20, 0.72, 0.905, 0.945),
+            (1.84, 0.80, 0.22, 0.69, 0.885, 0.91),
+            (1.965, 0.66, 0.24, 0.66, 0.89, 0.92),
+            (2.00, 0.60, 0.25, 0.60, 0.80, 0.82),
+            (2.06, 0.52, 0.28, 0.46, 0.56, 0.58),
         ],
         subsurf=2,
     ),
-    # Soft top and windshield, cowl to behind the seats: (y, base half width, top half width, top z).
-    "cabin": dict(
-        base_z=0.84,
-        stations=[
-            (-0.05, 0.72, 0.68, 0.90),
-            (0.08, 0.73, 0.65, 0.99),
-            (0.28, 0.73, 0.61, 1.12),
-            (0.48, 0.73, 0.58, 1.25),
-            (0.72, 0.73, 0.57, 1.275),
-            (0.98, 0.73, 0.57, 1.24),
-            (1.20, 0.72, 0.57, 1.12),
-            (1.38, 0.70, 0.55, 0.99),
-            (1.50, 0.66, 0.52, 0.91),
-        ],
-        subsurf=2,
-    ),
-    "mirror": dict(x=0.96, y=0.10, z=0.96, r=0.085, scale=(1.15, 0.7, 0.62)),
-    "wheel": dict(axle_f=-1.22, axle_r=1.28, track=1.53, radius=0.32, width=0.23, rim_r=0.215, squash=0.008,
+    # Windshield, a curved sheet: at its middle and at its corners, base and header (y, z), and half widths.
+    "screen": dict(base_mid=(-0.50, 0.90), base_side=(-0.20, 0.86), top_mid=(0.195, 1.28), top_side=(0.235, 1.215),
+                   half_base=0.72, half_top=0.60, thick=0.045),
+    # The two roll hoops behind the seats.
+    "hoops": dict(x=0.367, y=0.99, base_z=0.86, top_z=1.212, width=0.20, depth=0.07),
+    "mirror": dict(x=0.875, y=0.047, z=0.945, r=0.08, scale=(1.05, 0.75, 0.75)),
+    "wheel": dict(axle_f=-1.213, axle_r=1.284, track=1.50, radius=0.326, width=0.235, rim_r=0.2286, squash=0.008,
                   segments=56),
-    # Sheet: long side along Y, centred over the car, flat drop from above the roof.
+    # Sheet, cut to reach `hem_z` above the floor all round plus `ease` of slack; ends rounded in plan. The
+    # elastic then lifts the hem by about 0.12, to the sills. `shift` cancels the slide back off the windshield.
     "cloth": dict(
-        size=(3.5, 5.5), quad=0.035, taper=1.0, y_offset=-0.03, drop=0.25, frames=110,
+        quad=0.035, hem_z=0.17, ease=0.03, shift=-0.155, corner=0.9, corner_width=0.80, drop=0.05, frames=150, elastic=(60, 120),
         quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=1.0,
         damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=8.0,
         self_collision=True, self_distance=0.008, self_friction=5.0,
-        hem_rows=4, hem_shrink=0.28,
+        hem_rows=4, hem_shrink=0.22,
     ),
     "cover_post": dict(subdivide=1, tris=40000, smooth=0.15),
     "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
                  hem_dark="#8f8a80", dust=0.45,
-                 tyre="#141414", rim="#2a2b2e", under="#0c0c0c"),
+                 tyre="#141414", rim="#b9bcc0", rim_back="#1b1c1e", under="#0c0c0c", paint="#e9eae6"),
 }
 
 BUILT = os.path.join(kit.CACHE, "built")
@@ -133,13 +131,6 @@ def _body_section(y, w, zb, zs, zt, zc):
     return [(x, y, z) for x, z in pts]
 
 
-def _cabin_section(y, wb, wt, top, zb):
-    half = [(0.0, zb), (wb, zb), (wb, zb + 0.4 * (top - zb)), (wt + 0.05, top - 0.09), (wt, top - 0.035),
-            (0.55 * wt, top - 0.008), (0.0, top)]
-    pts = half + [(-x, z) for x, z in reversed(half[1:-1])]
-    return [(x, y, z) for x, z in pts]
-
-
 def _subdivide(ob, levels):
     mod = ob.modifiers.new("sub", "SUBSURF")
     mod.levels = mod.render_levels = levels
@@ -155,12 +146,46 @@ def body_shell(col=None, levels=None):
     return _subdivide(_mesh_obj("car_body_shell", bm, col), b["subsurf"] if levels is None else levels)
 
 
-def cabin_shell(col=None):
-    c = SPEC["cabin"]
+def screen_shell(col=None, n=12, m=6):
+    """The windshield as a thick curved panel."""
+    c = SPEC["screen"]
     bm = bmesh.new()
-    _loft(bm, [_cabin_section(y, wb, wt, top, c["base_z"]) for y, wb, wt, top in c["stations"]])
+    def at(u, t):
+        k = u * u
+        base = [a + (b - a) * k for a, b in zip(c["base_mid"], c["base_side"])]
+        top = [a + (b - a) * k for a, b in zip(c["top_mid"], c["top_side"])]
+        x = u * (c["half_base"] + (c["half_top"] - c["half_base"]) * t)
+        return Vector((x, base[0] + (top[0] - base[0]) * t, base[1] + (top[1] - base[1]) * t))
+    front = [[bm.verts.new(at(2 * i / n - 1, j / m)) for i in range(n + 1)] for j in range(m + 1)]
+    back = [[bm.verts.new(at(2 * i / n - 1, j / m) + Vector((0, c["thick"], -c["thick"] * 0.6)))
+             for i in range(n + 1)] for j in range(m + 1)]
+    for grid, flip in ((front, False), (back, True)):
+        for j in range(m):
+            for i in range(n):
+                q = (grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])
+                bm.faces.new(tuple(reversed(q)) if flip else q)
+    rim = ([(0, i) for i in range(n + 1)] + [(j, n) for j in range(1, m + 1)]
+           + [(m, i) for i in range(n - 1, -1, -1)] + [(j, 0) for j in range(m - 1, 0, -1)])
+    for (j, i), (l, k) in zip(rim, rim[1:] + rim[:1]):
+        bm.faces.new((front[j][i], back[j][i], back[l][k], front[l][k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return _subdivide(_mesh_obj("car_cabin_shell", bm, col), c["subsurf"])
+    return _subdivide(_mesh_obj("car_screen", bm, col), 1)
+
+
+def hoops(col=None):
+    h = SPEC["hoops"]
+    out = []
+    for side in (-1, 1):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(h["width"], h["depth"], h["top_z"] - h["base_z"]), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(side * h["x"], h["y"], (h["top_z"] + h["base_z"]) / 2), verts=bm.verts)
+        tops = [e for e in bm.edges if abs(e.verts[0].co.y - e.verts[1].co.y) > 0.01
+                and min(v.co.z for v in e.verts) > h["top_z"] - 0.01]
+        bmesh.ops.bevel(bm, geom=tops, offset=0.07, segments=5, affect="EDGES", profile=0.5)
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.02, segments=2, affect="EDGES", profile=0.5)
+        out.append(_mesh_obj("car_hoop", bm, col))
+    return out
 
 
 def mirrors(col=None):
@@ -195,30 +220,85 @@ def wheel_colliders(col=None):
 
 
 def collision_body(col=None):
-    return [body_shell(col), cabin_shell(col), *mirrors(col), *wheel_colliders(col)]
+    return [body_shell(col), screen_shell(col), *hoops(col), *mirrors(col), *wheel_colliders(col)]
 
 
 # --------------------------------------------------------------------------- cloth simulation
 
-def _sheet(col):
+def _pattern(colliders):
+    """Measure the car the way a tailor would. Returns, in metres: positions along the car, the length of cloth
+    from the front hem to each, the girth from the centreline down to the hem at each, and the drop at the tail."""
     c = SPEC["cloth"]
-    sx, sy = c["size"]
-    nx, ny = round(sx / c["quad"]), round(sy / c["quad"])
-    top = max(s[3] for s in SPEC["cabin"]["stations"])
+    trees = [BVHTree.FromPolygons([v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in colliders]
+
+    def top(x, y):
+        hits = [t.ray_cast(Vector((x, y, 3.0)), Vector((0, 0, -1)))[0] for t in trees]
+        return max((h.z for h in hits if h), default=None)
+
+    def hull(points):
+        """Cloth bridges hollows: keep only the upper convex outline."""
+        out = []
+        for p in points:
+            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) >= 0:
+                out.pop()
+            out.append(p)
+        return out
+
+    def drop(y):
+        pts = [(x, top(x, y)) for x in np.linspace(0, 1.05, 106)]
+        pts = hull([p for p in pts if p[1] is not None])
+        run = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+        return run + pts[-1][1] - c["hem_z"]
+
+    ys = [y for y in np.linspace(-2.2, 2.2, 221) if top(0, y) is not None]
+    line = [(y, top(0, y)) for y in ys]
+    # Along the car only the cockpit is bridged, so walk the real outline but never dip below the span over it.
+    header = max((p for p in line if p[0] < 0.5), key=lambda p: p[1])
+    hoop = (SPEC["hoops"]["y"], SPEC["hoops"]["top_z"])
+    span = lambda y: header[1] + (hoop[1] - header[1]) * (y - header[0]) / (hoop[0] - header[0])
+    line = [(y, max(z, span(y)) if header[0] < y < hoop[0] else z) for y, z in line]
+    along = [line[0][1] - c["hem_z"]]
+    for a, b in zip(line, line[1:]):
+        along.append(along[-1] + math.dist(a, b))
+    girth = np.array([drop(y) for y in ys])
+    open_ = (np.array(ys) > header[0]) & (np.array(ys) < hoop[0])
+    girth[open_] = np.maximum(girth[open_], np.interp(np.array(ys)[open_], (header[0], hoop[0]),
+                                                      (drop(header[0]), drop(hoop[0]))))
+    return np.array(ys), np.array(along), girth, line[-1][1] - c["hem_z"]
+
+
+def _sheet(col, colliders):
+    c = SPEC["cloth"]
+    ys, along, girth, tail = _pattern(colliders)
+    length = along[-1] + tail + 2 * c["ease"]
+    ny = round(length / c["quad"])
+    widest = girth.max() + c["ease"]
+    nx = 2 * round(widest / c["quad"])
+    # Girth against distance along the cloth, smoothed: a cover is cut in long easy curves.
+    s = np.linspace(0, length, ny + 1)
+    half = np.interp(s - c["ease"], along, girth) + c["ease"]
+    k = np.hanning(25)
+    half = np.convolve(np.pad(half, 12, "edge"), k / k.sum(), "valid")
+    # Round the corners in plan, or they trail on the floor.
+    for i, d in enumerate(np.minimum(s, length - s)):
+        if d < c["corner"]:
+            t = 1 - d / c["corner"]
+            half[i] *= c["corner_width"] + (1 - c["corner_width"]) * math.sqrt(1 - t * t)
+    # Hang it so the point cut for the top of the windshield is above the windshield.
+    peak = SPEC["screen"]["top_mid"]
+    offset = peak[0] - (np.interp(peak[0], ys, along) + c["ease"]) + c["shift"]
+    print(f"[car] pattern {length:.2f} m long, half widths {half.min():.2f}..{half.max():.2f}")
+    top = peak[1]
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    # taper < 1 narrows the front half of the sheet (the hood needs less cloth than the cabin).
-    def half_w(j):
-        t = min(1.0, 2.0 * j / ny)
-        return sx / 2 * (c["taper"] + (1 - c["taper"]) * t)
-
-    grid = [[bm.verts.new((half_w(j) * (2 * i / nx - 1), c["y_offset"] - sy / 2 + sy * j / ny, top + c["drop"]))
+    grid = [[bm.verts.new((half[j] * (2 * i / nx - 1), offset + s[j], top + c["drop"]))
              for i in range(nx + 1)] for j in range(ny + 1)]
     for j in range(ny):
         for i in range(nx):
             f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
             for loop in f.loops:
-                loop[uv].uv = (loop.vert.co.x + sx / 2, loop.vert.co.y - c["y_offset"] + sy / 2)  # metres
+                loop[uv].uv = (loop.vert.co.x + widest, loop.vert.co.y - offset)  # metres
     ob = _mesh_obj("car_cover_sim", bm, col)
     # Hem band: the outer rows, for the optional elastic pull-in.
     vg = ob.vertex_groups.new(name="hem")
@@ -250,7 +330,7 @@ def simulate():
         ob.collision.thickness_outer = 0.01
         ob.collision.damping = 0.6
 
-    sheet = _sheet(col)
+    sheet = _sheet(col, colliders[:4])
     mod = sheet.modifiers.new("cloth", "CLOTH")
     s = mod.settings
     s.quality = c["quality"]
@@ -265,7 +345,10 @@ def simulate():
     if c["hem_shrink"]:
         s.vertex_group_shrink = "hem"
         s.shrink_min = 0.0
-        s.shrink_max = c["hem_shrink"]
+        # The elastic only draws in once the sheet has settled, or it hauls itself off the car.
+        for frame, v in ((1, 0.0), (c["elastic"][0], 0.0), (c["elastic"][1], c["hem_shrink"])):
+            s.shrink_max = v
+            s.keyframe_insert("shrink_max", frame=frame)
     cs = mod.collision_settings
     cs.collision_quality = c["collision_quality"]
     cs.distance_min = c["distance"]
@@ -526,17 +609,20 @@ def rim_parts():
     rr, hw = w["rim_r"], w["width"] / 2
     mat = kit.flat("car_rim", SPEC["look"]["rim"], rough=0.4, metal=0.85)
     face = hw - 0.018
-    # Outer lip, then a dish recessed toward the hub (profile closes on itself at the axle).
-    prof = [(rr + 0.004, hw - 0.006), (rr - 0.006, face), (rr - 0.02, face - 0.01), (rr - 0.02, face - 0.04),
-            (0.07, face - 0.05), (0.06, face - 0.03), (0.0, face - 0.025)]
-    outer = _revolve("car_rim", prof, 40, mat)
-    parts = [outer]
-    for i in range(5):
-        a = math.tau * i / 5
-        sp = kit.box("car_spoke", (0.024, 0.04, rr - 0.075), material="trim", anchor="bottom")
+    dark = kit.flat("car_rim_back", SPEC["look"]["rim_back"], rough=0.6, metal=0.4)
+    # Bright outer lip, a dark recessed dish behind the spokes, a bright hub.
+    lip = [(rr + 0.004, hw - 0.006), (rr - 0.006, face), (rr - 0.02, face - 0.01), (rr - 0.024, face - 0.05)]
+    dish = [(rr - 0.022, face - 0.045), (0.05, face - 0.075), (0.0, face - 0.075)]
+    hub = [(0.062, face - 0.06), (0.058, face - 0.03), (0.03, face - 0.022), (0.0, face - 0.022)]
+    parts = [_revolve("car_rim", lip, 40, mat), _revolve("car_rim_dish", dish, 40, dark),
+             _revolve("car_rim_hub", hub, 24, mat)]
+    # Five pairs of slim spokes: close at the hub, opening slightly toward the lip.
+    for i in range(10):
+        a, k = math.tau * (i // 2) / 5, 1 if i % 2 else -1
+        sp = kit.box("car_spoke", (0.028, 0.024, rr - 0.06), material="trim", anchor="bottom", bevel=0.004)
         sp.data.materials[0] = mat
-        sp.matrix_world = (Matrix.Translation((face - 0.022, 0, 0)) @ Matrix.Rotation(a, 4, "X")
-                           @ Matrix.Translation((0, 0, 0.06)))
+        sp.matrix_world = (Matrix.Translation((face - 0.03, 0, 0)) @ Matrix.Rotation(a, 4, "X")
+                           @ Matrix.Translation((0, k * 0.020, 0.045)) @ Matrix.Rotation(R(-4.5 * k), 4, "X"))
         parts.append(sp)
     return parts
 
@@ -544,8 +630,6 @@ def rim_parts():
 def wheels():
     tyre = tyre_mesh()
     rim = kit.lib.merge(rim_parts(), "car_rim_src")
-    rim.data.materials.clear()
-    rim.data.materials.append(bpy.data.materials["car_rim"])
     out = []
     for i, c in enumerate(wheel_centres()):
         side = 1 if c[0] > 0 else -1
@@ -567,8 +651,8 @@ def wheels():
 
 
 def underbody():
-    """Dark stand-in for the real car under the cover: the body shell pulled in, with wheel arches cut out."""
-    ob = body_shell(levels=1)
+    """Stand-in for the real car under the cover: the body shell pulled in, arches cut out, painted, dark below."""
+    ob = body_shell()
     ob.name = "car_underbody"
     disp = ob.modifiers.new("in", "DISPLACE")
     disp.strength = -0.03
@@ -585,7 +669,14 @@ def underbody():
         kit.lib.apply_modifiers(ob)
         bpy.data.objects.remove(cut)
     ob.data.materials.clear()
+    ob.data.materials.append(kit.flat("car_paint", SPEC["look"]["paint"], rough=0.22))
     ob.data.materials.append(kit.flat("car_under", SPEC["look"]["under"], rough=0.9))
+    # Paint on the outside of the bodywork; the floor pan and the insides of the arches stay dark.
+    for f in ob.data.polygons:
+        arch = any(abs(math.hypot(f.center.y - y, f.center.z - z) - w["radius"] - 0.05) < 0.012
+                   for _, y, z in wheel_centres())
+        inner = abs(f.center.x) < 0.70 and abs(f.normal.x) > 0.7 and abs(f.center.y) < 1.75
+        f.material_index = 1 if f.normal.z < -0.6 or arch or inner else 0
     kit.lib.shade_smooth(ob.data, 40)
     return ob
 
