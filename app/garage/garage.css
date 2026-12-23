@@ -185,7 +185,6 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-tool .tool-explainer { margin-top: 32px; font-size: 16px; line-height: 1.6; }
 
 .garage-lede { font-size: 18.5px; line-height: 1.55; margin-bottom: 22px; max-width: 46ch; }
-.garage-note { font-size: 16.5px; line-height: 1.6; color: #3b372e; margin-bottom: 20px; max-width: 52ch; }
 .garage-stack { display: grid; justify-items: start; gap: 10px; font-size: 19px; font-weight: 500; }
 .garage-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .garage-video { display: grid; gap: 8px; align-content: start; text-decoration: none !important; }

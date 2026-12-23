@@ -65,11 +65,10 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
           )}
           <h2>{title}</h2>
         </div>
-        <button type="button" className="garage-close" onClick={onClose}>
+        <button type="button" className="garage-close" aria-label="Close" onClick={onClose}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <path d="M5 5l14 14M19 5 5 19" />
           </svg>
-          <span className="sr-only">Close and go back to the garage</span>
         </button>
       </div>
 
@@ -113,7 +112,6 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
 
         {id === "contact" && (
           <>
-            <p className="garage-lede">The quickest ways to reach me, and where the rest of my work lives.</p>
             <nav aria-label="Social and contact links" className="garage-links garage-links-stack">
               {footerLinks.map(({ href, label }) => (
                 <a
@@ -191,7 +189,7 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
         {id === "three" && (
           <>
             <p className="garage-lede">{threeD.intro}</p>
-            <p className="garage-note">{threeD.note}</p>
+            <p className="garage-lede">{threeD.note}</p>
             <div className="garage-stack">
               {threeD.links.map((link) => (
                 <a key={link.href} href={link.href} target="_blank" rel="noreferrer" className="text-link">
