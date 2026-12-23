@@ -56,7 +56,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(location.pathname==='/'){var q=location.search,m=localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d)document.documentElement.dataset.mode='garage'}}catch{}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(location.pathname==='/'){var q=location.search,m=sessionStorage.getItem('site-mode')||localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d)document.documentElement.dataset.mode='garage'}}catch{}` }} />
       </head>
       <body
         className={`${body.variable} ${display.variable} ${hand.variable} antialiased`}

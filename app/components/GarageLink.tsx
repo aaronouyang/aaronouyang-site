@@ -1,6 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { stayPlain } from "../mode";
 
 const stops: [string, string][] = [
   ["/projects", "projects"],
@@ -14,6 +16,11 @@ const stops: [string, string][] = [
 export default function GarageLink() {
   const pathname = usePathname();
   const stop = stops.find(([path]) => pathname.startsWith(path))?.[1] ?? "about";
+
+  // Every page but "/" exists only as a plain page, so being on one means this tab is in the plain site.
+  useEffect(() => {
+    if (pathname !== "/") stayPlain();
+  }, [pathname]);
 
   return (
     <a

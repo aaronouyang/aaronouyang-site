@@ -94,3 +94,5 @@ export const videoLinks: string[] = [
   "https://youtu.be/JInT2dtn44Y",
   "https://youtu.be/hmxdJPh4U80",
 ];
+
+export const oledIntro = "See what percentage of your wallpaper is true black.";

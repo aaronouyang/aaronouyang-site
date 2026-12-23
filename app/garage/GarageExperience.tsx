@@ -1,24 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { chooseMode, savedMode } from "../mode";
 import type { Video } from "../videos/data";
-import GaragePanel, { type PostSummary } from "./GaragePanel";
+import GaragePanel, { type GaragePost } from "./GaragePanel";
 import "./garage.css";
 import { SECTIONS, isSection, type GarageHandle, type SectionId } from "./types";
 
 type Mode = "pending" | "plain" | "garage";
 
-const MODE_KEY = "site-mode";
 const AT_KEY = "garage-at";
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
   const params = new URLSearchParams(window.location.search);
   const at = params.get("at");
-  let saved: string | null = null;
+  const saved = savedMode();
   let last: string | null = null;
   try {
-    saved = localStorage.getItem(MODE_KEY);
     last = sessionStorage.getItem(AT_KEY);
   } catch {
     // Storage can be blocked; fall through to defaults.
@@ -32,15 +31,7 @@ function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
   return { mode: calm ? "plain" : "garage", at: startAt };
 }
 
-function remember(mode: "plain" | "garage") {
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    // Preference just won't persist.
-  }
-}
-
-type Props = { posts: PostSummary[]; videos: Video[] };
+type Props = { posts: GaragePost[]; videos: Video[] };
 
 export default function GarageExperience({ posts, videos }: Props) {
   const [mode, setMode] = useState<Mode>("pending");
@@ -48,6 +39,8 @@ export default function GarageExperience({ posts, videos }: Props) {
   const [progress, setProgress] = useState(0);
   const [entered, setEntered] = useState(false);
   const [focus, setFocus] = useState<SectionId | null>(null);
+  // Something opened from within a section's card: a post's slug, or "oled".
+  const [detail, setDetail] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
@@ -71,13 +64,13 @@ export default function GarageExperience({ posts, videos }: Props) {
     startAtRef.current = preference.at;
     const params = new URLSearchParams(window.location.search);
     if (params.has("garage") || params.has("plain") || params.has("at")) {
-      remember(preference.mode);
+      chooseMode(preference.mode);
       // Tidy the address bar once the router has settled, keeping its history state intact.
       setTimeout(() => window.history.replaceState(window.history.state, "", window.location.pathname), 0);
     }
     setMode(preference.mode);
     const enter = () => {
-      remember("garage");
+      chooseMode("garage");
       setMode("garage");
     };
     window.addEventListener("site:garage", enter);
@@ -86,6 +79,7 @@ export default function GarageExperience({ posts, videos }: Props) {
 
   const select = useCallback((id: SectionId | null) => {
     setFocus(id);
+    setDetail(null);
     if (id) setEntered(true);
     handleRef.current?.focus(id);
     try {
@@ -95,9 +89,9 @@ export default function GarageExperience({ posts, videos }: Props) {
       // Only costs the return-to-object nicety.
     }
   }, []);
-  const live = useRef({ select });
+  const live = useRef({ select, detail });
   useEffect(() => {
-    live.current = { select };
+    live.current = { select, detail };
   });
 
   useIsoLayoutEffect(() => {
@@ -137,7 +131,7 @@ export default function GarageExperience({ posts, videos }: Props) {
               el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
               if (el.dataset.id !== id) {
                 el.dataset.id = id;
-                el.querySelector("strong")!.textContent = section?.title ?? "";
+                el.querySelector("strong")!.textContent = section?.label ?? "";
                 el.querySelector("span")!.textContent = section?.object ?? "";
               }
             },
@@ -167,6 +161,7 @@ export default function GarageExperience({ posts, videos }: Props) {
       setProgress(0);
       setEntered(false);
       setFocus(null);
+      setDetail(null);
     };
   }, [mode, content]);
 
@@ -177,7 +172,10 @@ export default function GarageExperience({ posts, videos }: Props) {
   useEffect(() => {
     if (mode !== "garage") return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") live.current.select(null);
+      if (event.key !== "Escape") return;
+      // One step at a time: out of the post, then out of the card.
+      if (live.current.detail) setDetail(null);
+      else live.current.select(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -186,7 +184,7 @@ export default function GarageExperience({ posts, videos }: Props) {
   if (mode !== "garage") return null;
 
   const leave = () => {
-    remember("plain");
+    chooseMode("plain");
     startAtRef.current = null;
     try {
       sessionStorage.removeItem(AT_KEY);
@@ -246,7 +244,18 @@ export default function GarageExperience({ posts, videos }: Props) {
         <p className="garage-hint">Everything on this site is somewhere in this garage. Click what you want to see.</p>
       )}
 
-      {focus && <GaragePanel id={focus} posts={posts} videos={videos} onClose={() => select(null)} />}
+      {focus && (
+        <GaragePanel
+          key={focus}
+          id={focus}
+          detail={detail}
+          posts={posts}
+          videos={videos}
+          onDetail={setDetail}
+          onSection={select}
+          onClose={() => select(null)}
+        />
+      )}
     </div>
   );
 }

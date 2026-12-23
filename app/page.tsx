@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Markdown from "react-markdown";
 import SiteShell from "./components/SiteShell";
 import { bio } from "./content";
 import GarageExperience from "./garage/GarageExperience";
@@ -29,7 +30,21 @@ const personJsonLd = {
 
 export default async function HomePage() {
   const videos = await getVideos();
-  const postSummaries = posts.map(({ slug, title, date, displayDate }) => ({ slug, title, date, displayDate }));
+  // Rendered here so posts can be read inside the garage without shipping a Markdown parser to it.
+  const garagePosts = posts.map(({ slug, title, date, displayDate, body }) => ({
+    slug, title, date, displayDate,
+    body: (
+      <Markdown
+        components={{
+          a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
+          // eslint-disable-next-line @next/next/no-img-element
+          img: ({ src, alt }) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" />,
+        }}
+      >
+        {body}
+      </Markdown>
+    ),
+  }));
 
   return (
     <>
@@ -59,7 +74,7 @@ export default async function HomePage() {
         </div>
       </SiteShell>
       {/* The 3D garage mounts over the page above, which stays as the plain fallback. */}
-      <GarageExperience posts={postSummaries} videos={videos} />
+      <GarageExperience posts={garagePosts} videos={videos} />
     </>
   );
 }

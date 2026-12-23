@@ -105,6 +105,9 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-panel {
   position: absolute; top: clamp(14px, 3vh, 34px); bottom: clamp(14px, 3vh, 34px); right: clamp(12px, 1.6vw, 28px); width: var(--card-width); z-index: 2;
   display: flex; flex-direction: column; padding: 54px clamp(22px, 2.6vw, 40px) 0;
+  /* Shared components on the card (the OLED checker) take their colours from the site's tokens. */
+  --foreground: var(--ink); --muted: var(--pencil); --accent: var(--oxide); --background: var(--manila);
+  --card: #dccfac; --border: #c5b48b; --control-border: var(--pencil); --error: #a02a1c;
   color: var(--ink); border-radius: 3px;
   background:
     radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%),
@@ -135,7 +138,6 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-close:hover, .garage-close:focus-visible { background: var(--ink); color: var(--manila); }
 .garage-panel :focus-visible { outline-color: var(--oxide); outline-offset: 3px; }
 .garage-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 26px 0; margin-right: -12px; scrollbar-width: thin; scrollbar-color: #b9a981 transparent; }
-.garage-panel-foot { padding: 14px 0 20px; border-top: 1px dashed var(--pencil); font-size: 15px; color: var(--pencil); }
 .garage-panel a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: color 140ms ease; }
 .garage-panel a:hover, .garage-panel a:focus-visible { color: var(--oxide); }
 
@@ -151,14 +153,33 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-entry:first-child { padding-top: 0; border-top: 0; }
 .garage-entry h3 { font-family: var(--font-body), sans-serif; font-weight: 600; font-size: clamp(22px, 1.8vw, 27px); line-height: 1.15; margin-bottom: 6px; }
 .garage-entry h3 a { text-decoration-thickness: 2px; }
+/* A project that opens here in the garage rather than on its own site. */
+.garage-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; transition: color 140ms ease; }
+.garage-open:hover, .garage-open:focus-visible { color: var(--oxide); }
 .garage-entry .project-link-arrow { width: .55em; height: .55em; }
 .garage-entry p { font-size: 16.5px; line-height: 1.6; color: #3b372e; }
 
 .garage-posts { list-style: none; padding: 0; margin: 0; }
-.garage-posts a { display: grid; gap: 4px; padding: 18px 0; border-top: 1px dashed var(--pencil); text-decoration: none; }
-.garage-posts li:first-child a { padding-top: 0; border-top: 0; }
+.garage-posts button { display: grid; gap: 4px; width: 100%; padding: 18px 0; border: 0; border-top: 1px dashed var(--pencil); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: color 140ms ease; }
+.garage-posts button:hover, .garage-posts button:focus-visible { color: var(--oxide); }
+.garage-posts li:first-child button { padding-top: 0; border-top: 0; }
 .garage-post-title { font-weight: 600; font-size: clamp(24px, 2vw, 30px); line-height: 1.15; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
 .garage-posts time { font-size: 15px; color: var(--pencil); }
+
+/* A post or tool opened from its section. */
+.garage-back { display: block; min-height: 32px; margin: -6px 0 4px 2px; padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--font-hand), cursive; font-weight: 600; font-size: 23px; line-height: 1; color: var(--marker); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.garage-back:hover, .garage-back:focus-visible { color: var(--oxide); }
+.garage-panel-head[data-detail="true"] h2 { font-size: clamp(36px, 3.3vw, 50px); }
+.garage-article { font-size: 17.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.garage-article > time { display: block; font-size: 15px; color: var(--pencil); }
+.garage-article > * + * { margin-top: 1.1em; }
+.garage-article :is(h2, h3, h4) { font-weight: 600; line-height: 1.2; margin-top: 1.7em; }
+.garage-article :is(h2, h3, h4) + p { margin-top: .5em; }
+.garage-article h2 { font-size: 27px; }
+.garage-article h3 { font-size: 22px; }
+.garage-article h4 { font-size: 18px; }
+.garage-article img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; border-radius: 2px; }
+.garage-tool .tool-explainer { margin-top: 32px; font-size: 16px; line-height: 1.6; }
 
 .garage-lede { font-size: 18.5px; line-height: 1.55; margin-bottom: 22px; max-width: 46ch; }
 .garage-note { font-size: 16.5px; line-height: 1.6; color: #3b372e; margin-bottom: 20px; max-width: 52ch; }
@@ -191,7 +212,6 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
     animation-name: garage-sheet-in;
   }
   .garage-panel-head h2 { font-size: clamp(36px, 10vw, 48px); }
-  .garage-panel-foot { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 @keyframes garage-sheet-in { from { transform: translateY(105%); } }
 

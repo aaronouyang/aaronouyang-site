@@ -1,14 +1,24 @@
-import Link from "next/link";
-import { bio, footerLinks, projects, threeD } from "../content";
+import type { MouseEvent, ReactNode } from "react";
+import { bio, footerLinks, oledIntro, projects, threeD } from "../content";
+import OledChecker from "../oled/OledChecker";
+import OledExplainer from "../oled/OledExplainer";
+import { siteUrl } from "../site";
 import type { Video } from "../videos/data";
 import { SECTIONS, type SectionId } from "./types";
 
-export type PostSummary = { slug: string; title: string; date: string; displayDate: string };
+/** A post with its body already rendered on the server, so the garage needs no Markdown parser. */
+export type GaragePost = { slug: string; title: string; date: string; displayDate: string; body: ReactNode };
 
-type Props = { id: SectionId; posts: PostSummary[]; videos: Video[]; onClose: () => void };
-
-const external = (href: string) =>
-  href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {};
+type Props = {
+  id: SectionId;
+  /** What is open within this section: a post's slug, "oled", or null for the section itself. */
+  detail: string | null;
+  posts: GaragePost[];
+  videos: Video[];
+  onDetail: (detail: string | null) => void;
+  onSection: (id: SectionId) => void;
+  onClose: () => void;
+};
 
 function Arrow() {
   return (
@@ -18,15 +28,61 @@ function Arrow() {
   );
 }
 
-export default function GaragePanel({ id, posts, videos, onClose }: Props) {
+/** Where each plain page's content is found in the garage. */
+const PLACES: Record<string, { section: SectionId; detail?: string }> = {
+  "/": { section: "about" },
+  "/projects": { section: "projects" },
+  "/oled": { section: "projects", detail: "oled" },
+  "/writing": { section: "writing" },
+  "/videos": { section: "videos" },
+  "/3d": { section: "three" },
+};
+
+/** The place in the garage for a link to this site, or null for a link that leaves it. */
+function placeFor(href: string, posts: GaragePost[]) {
+  const url = new URL(href, siteUrl);
+  if (url.hostname.replace(/^www\./, "") !== new URL(siteUrl).hostname.replace(/^www\./, "")) return null;
+  const path = url.pathname.replace(/(.)\/$/, "$1");
+  const post = posts.find((p) => path === `/writing/${p.slug}`);
+  return post ? { section: "writing" as const, detail: post.slug } : PLACES[path] ?? null;
+}
+
+/**
+ * The card a section is read from. Nothing in here may link to a page of this site: that would drop
+ * the visitor into the plain version. Links either leave the site in a new tab or open within the card.
+ */
+export default function GaragePanel({ id, detail, posts, videos, onDetail, onSection, onClose }: Props) {
   const section = SECTIONS.find((s) => s.id === id)!;
+  const post = id === "writing" ? posts.find((p) => p.slug === detail) : undefined;
+  const oled = id === "projects" && detail === "oled";
+  const open = !!post || oled;
+  const title = post?.title ?? (oled ? "OLED Wallpaper Checker" : id === "about" ? "Aaron Ouyang" : section.title);
+
+  const goTo = (place: { section: SectionId; detail?: string }) => {
+    onSection(place.section);
+    if (place.detail) onDetail(place.detail);
+  };
+  // Posts can link to other pages of this site; go to the object instead of the page.
+  const followInside = (event: MouseEvent) => {
+    const href = (event.target as HTMLElement).closest("a")?.getAttribute("href");
+    const place = href ? placeFor(href, posts) : null;
+    if (!place) return;
+    event.preventDefault();
+    goTo(place);
+  };
 
   return (
-    <section className="garage-panel" data-garage-panel aria-label={section.title} key={id}>
-      <div className="garage-panel-head">
+    <section className="garage-panel" data-garage-panel aria-label={title}>
+      <div className="garage-panel-head" data-detail={open}>
         <div>
-          <p className="garage-panel-kicker">{section.object}</p>
-          <h2>{id === "about" ? "Aaron Ouyang" : section.title}</h2>
+          {open ? (
+            <button type="button" className="garage-back" onClick={() => onDetail(null)} autoFocus>
+              back to {section.label}
+            </button>
+          ) : (
+            <p className="garage-panel-kicker">{section.object}</p>
+          )}
+          <h2>{title}</h2>
         </div>
         <button type="button" className="garage-close" onClick={onClose}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -36,7 +92,23 @@ export default function GaragePanel({ id, posts, videos, onClose }: Props) {
         </button>
       </div>
 
-      <div className="garage-panel-body">
+      {/* Keyed so opening or leaving a post starts at the top. */}
+      <div className="garage-panel-body" key={detail ?? "section"}>
+        {post && (
+          <article className="garage-article" onClick={followInside}>
+            <time dateTime={post.date}>{post.displayDate}</time>
+            {post.body}
+          </article>
+        )}
+
+        {oled && (
+          <div className="garage-tool">
+            <p className="garage-lede">{oledIntro}</p>
+            <OledChecker />
+            <OledExplainer />
+          </div>
+        )}
+
         {id === "about" && (
           <>
             {bio.map((section) => (
@@ -76,32 +148,39 @@ export default function GaragePanel({ id, posts, videos, onClose }: Props) {
           </>
         )}
 
-        {id === "projects" && (
+        {id === "projects" && !oled && (
           <div className="garage-list">
-            {projects.map((project) => (
+            {projects.map((project) => {
+              const place = placeFor(project.href, posts);
+              return (
               <article key={project.title} className="garage-entry">
                 <h3>
-                  <Link href={project.href} {...external(project.href)} className="project-title-link">
-                    <span>
-                      {project.title}{" "}
+                  {place ? (
+                    <button type="button" className="garage-open" onClick={() => goTo(place)}>
+                      {project.title}
+                    </button>
+                  ) : (
+                    <a href={project.href} target="_blank" rel="noreferrer">
+                      {project.title}{"\u00a0"}
                       <Arrow />
-                    </span>
-                  </Link>
+                    </a>
+                  )}
                 </h3>
                 <p>{project.description}</p>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {id === "writing" && (
+        {id === "writing" && !post && (
           <ul className="garage-posts">
-            {posts.map((post) => (
-              <li key={post.slug}>
-                <Link href={`/writing/${post.slug}`}>
-                  <span className="garage-post-title">{post.title}</span>
-                  <time dateTime={post.date}>{post.displayDate}</time>
-                </Link>
+            {posts.map((item) => (
+              <li key={item.slug}>
+                <button type="button" onClick={() => onDetail(item.slug)}>
+                  <span className="garage-post-title">{item.title}</span>
+                  <time dateTime={item.date}>{item.displayDate}</time>
+                </button>
               </li>
             ))}
           </ul>
@@ -143,11 +222,6 @@ export default function GaragePanel({ id, posts, videos, onClose }: Props) {
         )}
       </div>
 
-      {section.href && id !== "about" && (
-        <p className="garage-panel-foot">
-          <Link href={section.href}>open this as a page</Link>
-        </p>
-      )}
     </section>
   );
 }

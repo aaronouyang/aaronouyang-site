@@ -1,12 +1,12 @@
 export type SectionId = "about" | "projects" | "writing" | "videos" | "three" | "contact";
 
 /** Site sections and the object in the garage that stands for each. */
-export const SECTIONS: { id: SectionId; label: string; title: string; object: string; href?: string }[] = [
-  { id: "about", label: "about", title: "About", object: "the car under the cover", href: "/" },
-  { id: "projects", label: "projects", title: "Projects", object: "the blueprint on the bench", href: "/projects" },
-  { id: "writing", label: "writing", title: "Writing", object: "the stack of books", href: "/writing" },
-  { id: "videos", label: "videos", title: "Videos", object: "the old televisions", href: "/videos" },
-  { id: "three", label: "3D", title: "3D Work", object: "the printer on the cart", href: "/3d" },
+export const SECTIONS: { id: SectionId; label: string; title: string; object: string }[] = [
+  { id: "about", label: "about", title: "About", object: "the car under the cover" },
+  { id: "projects", label: "projects", title: "Projects", object: "the blueprint on the bench" },
+  { id: "writing", label: "writing", title: "Writing", object: "the stack of books" },
+  { id: "videos", label: "videos", title: "Videos", object: "the old televisions" },
+  { id: "three", label: "3D", title: "3D Work", object: "the printer on the cart" },
   { id: "contact", label: "contact", title: "Contact", object: "the notice board" },
 ];
 
