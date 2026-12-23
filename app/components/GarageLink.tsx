@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { stayPlain } from "../mode";
+import { chooseMode, rememberSection, stayPlain } from "../mode";
 
 const stops: [string, string][] = [
   ["/projects", "projects"],
@@ -15,22 +15,32 @@ const stops: [string, string][] = [
 /** Header button that swaps the plain site for the 3D garage. */
 export default function GarageLink() {
   const pathname = usePathname();
+  const router = useRouter();
   const stop = stops.find(([path]) => pathname.startsWith(path))?.[1] ?? "about";
 
   // Every page but "/" exists only as a plain page, so being on one means this tab is in the plain site.
   useEffect(() => {
-    if (pathname !== "/") stayPlain();
-  }, [pathname]);
+    if (pathname === "/") return;
+    stayPlain();
+    router.prefetch("/");
+  }, [pathname, router]);
 
   return (
     <a
       className="drive-link"
       href={`/?garage&at=${stop}`}
       onClick={(event) => {
-        if (pathname !== "/" || event.metaKey || event.ctrlKey || event.shiftKey) return;
-        // Already on the home page: switch in place instead of reloading.
+        // Opening in a new tab uses the address above, which carries everything the new tab needs.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        window.dispatchEvent(new Event("site:garage"));
+        if (pathname === "/") {
+          window.dispatchEvent(new Event("site:garage"));
+          return;
+        }
+        // Move without reloading, so a garage this tab already has is still there.
+        chooseMode("garage");
+        rememberSection(stop);
+        router.push("/");
       }}
     >
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">

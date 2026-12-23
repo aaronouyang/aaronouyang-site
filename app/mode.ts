@@ -1,6 +1,7 @@
 export type SiteMode = "plain" | "garage";
 
 const KEY = "site-mode";
+const AT_KEY = "garage-at";
 
 /**
  * Which version of the site this visitor is in. The garage and the plain site never link into each
@@ -35,5 +36,23 @@ export function stayPlain() {
     sessionStorage.setItem(KEY, "plain");
   } catch {
     // Same as above.
+  }
+}
+
+/** The section the garage opens on, so that reloading, or coming from its plain page, lands in the same place. */
+export function rememberSection(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(AT_KEY, id);
+    else sessionStorage.removeItem(AT_KEY);
+  } catch {
+    // It opens on the wide view instead.
+  }
+}
+
+export function rememberedSection(): string | null {
+  try {
+    return sessionStorage.getItem(AT_KEY);
+  } catch {
+    return null;
   }
 }

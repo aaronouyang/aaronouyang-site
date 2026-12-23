@@ -1,27 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { chooseMode, savedMode } from "../mode";
+import { chooseMode, rememberSection, rememberedSection, savedMode } from "../mode";
 import type { Video } from "../videos/data";
 import GaragePanel, { type GaragePost } from "./GaragePanel";
 import "./garage.css";
+import { discardGarage, enterGarage, leaveGarage } from "./session";
 import { SECTIONS, isSection, type GarageHandle, type SectionId } from "./types";
 
 type Mode = "pending" | "plain" | "garage";
 
-const AT_KEY = "garage-at";
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
   const params = new URLSearchParams(window.location.search);
   const at = params.get("at");
   const saved = savedMode();
-  let last: string | null = null;
-  try {
-    last = sessionStorage.getItem(AT_KEY);
-  } catch {
-    // Storage can be blocked; fall through to defaults.
-  }
+  const last = rememberedSection();
   const startAt = isSection(at) ? at : isSection(last) ? last : null;
   if (params.has("plain")) return { mode: "plain", at: null };
   if (params.has("garage") || isSection(at)) return { mode: "garage", at: startAt };
@@ -35,6 +30,9 @@ type Props = { posts: GaragePost[]; videos: Video[] };
 
 export default function GarageExperience({ posts, videos }: Props) {
   const [mode, setMode] = useState<Mode>("pending");
+  // A garage that will not load says so, unless the visitor never asked for one: then they just get the plain page.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const [entered, setEntered] = useState(false);
@@ -46,6 +44,7 @@ export default function GarageExperience({ posts, videos }: Props) {
   const labelRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<GarageHandle | null>(null);
   const startAtRef = useRef<SectionId | null>(null);
+  const lostAt = useRef(0);
 
   const content = useMemo(
     () => ({
@@ -82,12 +81,7 @@ export default function GarageExperience({ posts, videos }: Props) {
     setDetail(null);
     if (id) setEntered(true);
     handleRef.current?.focus(id);
-    try {
-      if (id) sessionStorage.setItem(AT_KEY, id);
-      else sessionStorage.removeItem(AT_KEY);
-    } catch {
-      // Only costs the return-to-object nicety.
-    }
+    rememberSection(id);
   }, []);
   const live = useRef({ select, detail });
   useEffect(() => {
@@ -100,70 +94,72 @@ export default function GarageExperience({ posts, videos }: Props) {
     if (!stage) return;
     const root = document.documentElement;
     root.dataset.mode = "garage";
-    const canvas = document.createElement("canvas");
-    canvas.className = "garage-canvas";
-    canvas.setAttribute("aria-hidden", "true");
-    stage.appendChild(canvas);
 
-    let cancelled = false;
-    let handle: GarageHandle | null = null;
+    let gone = false;
     const startAt = startAtRef.current;
+    const fail = (error: unknown) => {
+      if (gone) return;
+      console.warn("[garage] could not load", error);
+      setReady(false);
+      if (savedMode() === "garage") setFailed(true);
+      else setMode("plain");
+    };
 
-    (async () => {
-      try {
-        const { createGarage } = await import("./engine");
-        const created = await createGarage(canvas, {
-          content,
-          startAt,
-          callbacks: {
-            onProgress: (fraction) => !cancelled && setProgress(fraction),
-            onReady: () => !cancelled && setReady(true),
-            onSelect: (id) => !cancelled && live.current.select(id),
-            onHover: (id, x, y) => {
-              const el = labelRef.current;
-              if (!el) return;
-              if (!id) {
-                el.dataset.visible = "false";
-                return;
-              }
-              const section = SECTIONS.find((s) => s.id === id);
-              el.dataset.visible = "true";
-              el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-              if (el.dataset.id !== id) {
-                el.dataset.id = id;
-                el.querySelector("strong")!.textContent = section?.label ?? "";
-                el.querySelector("span")!.textContent = section?.object ?? "";
-              }
-            },
-          },
-        });
-        if (cancelled) return created.dispose();
-        handle = created;
-        handleRef.current = created;
-        // Opening on a section goes through the same path as clicking it, so it is remembered for Back.
-        if (startAt) live.current.select(startAt);
-      } catch (error) {
-        // No WebGL, or the scene failed to load: the plain site is still right there.
-        if (!cancelled) {
-          console.warn("[garage] falling back to the plain site", error);
-          setMode("plain");
-        }
-      }
-    })();
+    enterGarage({
+      stage,
+      content,
+      startAt,
+      callbacks: {
+        onProgress: (fraction) => !gone && setProgress(fraction),
+        onReady: () => !gone && setReady(true),
+        onSelect: (id) => !gone && live.current.select(id),
+        onLost: () => {
+          if (gone) return;
+          discardGarage();
+          // Rebuild once without troubling anyone. If it is lost again soon after, stop and say so.
+          const now = Date.now();
+          const again = now - lostAt.current < 60_000;
+          lostAt.current = now;
+          if (again) fail(new Error("graphics context lost twice"));
+          else setAttempt((n) => n + 1);
+        },
+        onHover: (id, x, y) => {
+          const el = labelRef.current;
+          if (!el) return;
+          if (!id) {
+            el.dataset.visible = "false";
+            return;
+          }
+          const section = SECTIONS.find((s) => s.id === id);
+          el.dataset.visible = "true";
+          el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+          if (el.dataset.id !== id) {
+            el.dataset.id = id;
+            el.querySelector("strong")!.textContent = section?.label ?? "";
+            el.querySelector("span")!.textContent = section?.object ?? "";
+          }
+        },
+      },
+    }).then((handle) => {
+      if (gone) return;
+      handleRef.current = handle;
+      // Opening on a section goes through the same path as clicking it.
+      if (startAt) live.current.select(startAt);
+    }, fail);
 
     return () => {
-      cancelled = true;
-      handle?.dispose();
+      gone = true;
+      leaveGarage();
       handleRef.current = null;
-      canvas.remove();
       delete root.dataset.mode;
+      setFailed(false);
       setReady(false);
       setProgress(0);
       setEntered(false);
       setFocus(null);
       setDetail(null);
     };
-  }, [mode, content]);
+  }, [mode, content, attempt]);
 
   useIsoLayoutEffect(() => {
     if (mode === "plain") delete document.documentElement.dataset.mode;
@@ -186,11 +182,7 @@ export default function GarageExperience({ posts, videos }: Props) {
   const leave = () => {
     chooseMode("plain");
     startAtRef.current = null;
-    try {
-      sessionStorage.removeItem(AT_KEY);
-    } catch {
-      // Nothing to clear.
-    }
+    rememberSection(null);
     setMode("plain");
   };
 
@@ -233,7 +225,15 @@ export default function GarageExperience({ posts, videos }: Props) {
         </div>
       </div>
 
-      {!ready && (
+      {failed && (
+        <div className="garage-loading garage-failed" role="alert">
+          <p>The garage didn&apos;t load</p>
+          <span>Check your connection and try again. The plain site has everything too.</span>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)}>try again</button>
+        </div>
+      )}
+
+      {!ready && !failed && (
         <div className="garage-loading" role="status">
           <p>Opening the garage</p>
           <div className="garage-progress"><span style={{ transform: `scaleX(${progress})` }} /></div>

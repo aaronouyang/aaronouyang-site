@@ -24,10 +24,16 @@ export type GarageCallbacks = {
   onHover?: (id: SectionId | null, x: number, y: number) => void;
   /** A clickable object was clicked or tapped. */
   onSelect?: (id: SectionId) => void;
+  /** The browser took the graphics context away; this garage can no longer draw. */
+  onLost?: () => void;
 };
 
 export type GarageHandle = {
   /** Move the camera to a section's object, or back to the wide view with null. */
   focus(id: SectionId | null): void;
+  /** Stop drawing while the garage is out of sight. */
+  pause(): void;
+  /** Draw again, starting from a section or from the wide view. */
+  resume(startAt: SectionId | null): void;
   dispose(): void;
 };

@@ -108,6 +108,18 @@ const GradeShader = {
     }`,
 };
 
+/** Connections hiccup. Try a file a few times before giving up on the whole garage. */
+async function persist<T>(load: () => Promise<T>): Promise<T> {
+  for (const pause of [400, 1500]) {
+    try {
+      return await load();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  return load();
+}
+
 /** Vertical field of view for a 36 mm-wide sensor at this aspect, never narrower than the 16:9 framing. */
 function fovFor(lens: number, aspect: number) {
   const half = Math.atan(18 / lens);
@@ -128,7 +140,12 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
 
 
   // ---- load
-  const manifest: Manifest = await fetch(`${BASE}/manifest.json`).then((r) => r.json());
+  const manifest: Manifest = await persist(() =>
+    fetch(`${BASE}/manifest.json`).then((r) => {
+      if (!r.ok) throw new Error(`manifest.json: ${r.status}`);
+      return r.json();
+    }),
+  );
   const groupNames = Object.keys(manifest.groups);
   let done = 0;
   const total = 2 + groupNames.length * 4;
@@ -141,28 +158,21 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const textures: THREE.Texture[] = [];
   const loader = new THREE.TextureLoader();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const tex = (name: string, color: boolean): Promise<THREE.Texture | null> =>
-    loader.loadAsync(`${BASE}/${texDir}/${name}.webp`).then(
-      (t) => {
-        t.flipY = false;
-        t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.anisotropy = Math.min(8, maxAniso);
-        textures.push(t);
-        step();
-        return t;
-      },
-      () => {
-        // A group that has not been baked yet still draws, flat grey.
-        step();
-        return null;
-      },
-    );
+  const tex = async (name: string, color: boolean): Promise<THREE.Texture> => {
+    const t = await persist(() => loader.loadAsync(`${BASE}/${texDir}/${name}.webp`));
+    t.flipY = false;
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = Math.min(8, maxAniso);
+    textures.push(t);
+    step();
+    return t;
+  };
 
   const gltfLoader = new GLTFLoader();
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   const [gltf, probe, ...maps] = await Promise.all([
-    gltfLoader.loadAsync(`${BASE}/garage.glb`).then((g) => (step(), g)),
-    new HDRLoader().loadAsync(`${BASE}/probe.hdr`).then((t) => (step(), t)),
+    persist(() => gltfLoader.loadAsync(`${BASE}/garage.glb`)).then((g) => (step(), g)),
+    persist(() => new HDRLoader().loadAsync(`${BASE}/probe.hdr`)).then((t) => (step(), t)),
     ...groupNames.map((g) => Promise.all([tex(`${g}_color`, true), tex(`${g}_orm`, false), tex(`${g}_light`, true), manifest.groups[g].normal ? tex(`${g}_normal`, false) : (step(), null)])),
   ]);
 
@@ -178,9 +188,9 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   groupNames.forEach((g, i) => {
     const [color, orm, light, normal] = maps[i];
     const material = bakedSurface(new THREE.MeshStandardMaterial({
-      map: color, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0,
+      map: color, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1,
       lightMap: light, lightMapIntensity: manifest.light_range * Math.PI,
-      envMap: environment, envMapIntensity: 1, color: color ? 0xffffff : 0x555555,
+      envMap: environment, envMapIntensity: 1, 
       // Hovering an object lifts its own colour a little.
       emissiveMap: color, emissive: 0xffffff, emissiveIntensity: 0,
       // No tangents in the file, so three derives them from the UVs, whose v runs the other way.
@@ -455,7 +465,16 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     composer.render(dt);
   }
 
-  const onVisibility = () => { running = !document.hidden; };
+  let paused = false;
+  const onVisibility = () => { running = !document.hidden && !paused; };
+  // The graphics driver can take the context away (sleep, memory pressure). Say so instead of going black.
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    paused = true;
+    onVisibility();
+    callbacks.onLost?.();
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
   document.addEventListener("visibilitychange", onVisibility);
 
   try {
@@ -478,8 +497,32 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       intro = 0;
       drag.wantYaw = drag.wantPitch = 0;
     },
+    pause() {
+      paused = true;
+      onVisibility();
+      pointer.inside = false;
+      drag.active = false;
+      canvas.style.cursor = "";
+    },
+    resume(id) {
+      paused = false;
+      onVisibility();
+      focus = id;
+      view = viewFor(id);
+      // Cut straight to the view, then play the step forward again.
+      first = true;
+      intro = id ? 0 : 1;
+      drag.yaw = drag.pitch = drag.wantYaw = drag.wantPitch = 0;
+      shiftX = shiftY = 0;
+      lens = view.lens;
+      resize();
+      callbacks.onProgress?.(1);
+      callbacks.onReady?.();
+    },
     dispose() {
+      if (disposed) return;
       disposed = true;
+      canvas.removeEventListener("webglcontextlost", onLost);
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();

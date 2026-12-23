@@ -89,6 +89,9 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 /* Before the scene is ready, and the one line of guidance after. */
 .garage-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 72vw); display: grid; gap: 14px; }
 .garage-loading p { font-family: var(--font-display), Impact, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: .05em; text-transform: uppercase; }
+.garage-failed span { font-size: 17px; line-height: 1.5; }
+.garage-failed button { justify-self: start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--sodium); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.garage-failed button:hover { background: var(--paint); }
 .garage-progress { height: 10px; background: #1b1e1f; overflow: hidden; }
 .garage-progress span {
   display: block; height: 100%; transform-origin: left; transition: transform 300ms ease;
