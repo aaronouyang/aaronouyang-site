@@ -27,7 +27,7 @@ LIGHT_RANGE = 14.0  # brightest light value the 8-bit lightmap can hold
 # Object groups are merged into a handful of atlases. Anything unlisted lands in "props".
 ATLAS = {
     "shell": "shell", "floor": "floor", "shell_decals": "floor",
-    "structure": "structure", "services": "structure", "lamps": "structure", "fixtures": "structure", "neon": "structure",
+    "structure": "structure", "services": "structure", "fixtures": "structure", "neon": "structure",
     "bench": "left", "desk": "left",
     "rightwall": "right", "shelves": "right",
     "car": "car",
@@ -171,15 +171,15 @@ def world_area(obj):
     return float(areas.sum()) * (abs(sx * sy * sz) ** (2 / 3))
 
 
-def pack_squares(sides, pad):
-    """Shelf-pack squares into the unit square. Returns the scale that fits and each square's origin."""
+def pack_squares(sides, pads):
+    """Shelf-pack squares, each with its own padding, into the unit square. Returns the scale that fits and the origins."""
     order = sorted(range(len(sides)), key=lambda i: -sides[i])
 
     def attempt(k):
         x = y = row = 0.0
         pos = [None] * len(sides)
         for i in order:
-            s = sides[i] * k + pad
+            s = sides[i] * k + pads[i]
             if s > 1:
                 return None
             if x + s > 1:
@@ -203,16 +203,18 @@ def pack_squares(sides, pad):
     return best
 
 
-def atlas_uvs(objs, size):
+def atlas_uvs(objs, size, coarsest):
     """Place every object's unit layout as a square in the group atlas, sized by surface area."""
     sides = []
     for o in objs:
         weight = o.get("texel_weight") or next((w for prefix, w in WEIGHT.items() if o.name.startswith(prefix)), 1.0)
         # A one-texel object only needs room for its bake margin.
         sides.append(1e-3 if o.get("one_texel") else math.sqrt(max(world_area(o), 1e-4) * weight))
-    pad = 8.0 / size
-    k, origins = pack_squares(sides, pad)
-    for o, side, (ox, oy) in zip(objs, sides, origins):
+    # Measured on the coarsest map that shares this layout. Neighbours that sit too close bleed into each other
+    # through the denoiser and the mipmaps, and show up as bright lines along edges.
+    pads = [(4.0 if o.get("one_texel") else 14.0) / coarsest for o in objs]
+    k, origins = pack_squares(sides, pads)
+    for o, side, pad, (ox, oy) in zip(objs, sides, pads, origins):
         me = o.data
         if not me.uv_layers.get("atlas"):
             me.uv_layers.new(name="atlas")
@@ -433,7 +435,8 @@ def main():
     scene = bpy.context.scene
     kit.setup_cycles(samples=samples)
     scene.cycles.use_adaptive_sampling = False
-    scene.render.bake.margin = 8
+    scene.render.bake.margin = 6
+    scene.render.bake.margin_type = "EXTEND"
     scene.render.bake.use_clear = True
     if kit.arg("probe-only"):
         return render_probe(samples)
@@ -471,7 +474,7 @@ def main():
         if g in SKIP_GROUPS:
             continue
         atlas = ATLAS.get(g, "props")
-        if g == "shell":
+        if g in ("shell", "floor"):
             cull_unseen(o)
         simplify(o, atlas.startswith("hero") or atlas == "car")
         # Too small to deserve an unwrap.
@@ -497,7 +500,7 @@ def main():
         for o in objs:
             if not o.get("one_texel"):
                 unit_uvs(o)
-        density, used = atlas_uvs(objs, csize)
+        density, used = atlas_uvs(objs, csize, min(osize, lsize))
         # Bake in world space, or world-scale textures shift and stretch with whichever object the others join onto.
         for o in objs:
             flipped = o.matrix_world.determinant() < 0
@@ -535,7 +538,7 @@ def main():
             for m in mats:
                 bake_node(m, img)
                 undo.append(rewire(m, channel))
-            bpy.ops.object.bake(type="EMIT", uv_layer="atlas", margin=8, use_clear=True)
+            bpy.ops.object.bake(type="EMIT", uv_layer="atlas", margin=6, use_clear=True)
             for u in undo:
                 u()
             save_png(img, os.path.join(OUT, f"{g}_{channel}.png"))
@@ -545,7 +548,7 @@ def main():
             img = new_image(f"{g}_normal", int(NORMALS[g] * scale), color=False)
             for m in mats:
                 bake_node(m, img)
-            bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", uv_layer="atlas", margin=8, use_clear=True)
+            bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", uv_layer="atlas", margin=6, use_clear=True)
             save_png(img, os.path.join(OUT, f"{g}_normal.png"))
             bpy.data.images.remove(img)
 
@@ -555,7 +558,7 @@ def main():
         img = new_image(f"{g}_light", lsize, is_float=True, color=False)
         for m in mats:
             bake_node(m, img)
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="atlas", margin=8, use_clear=True)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="atlas", margin=6, use_clear=True)
         denoise(img)
         peak = encode_light(img, os.path.join(OUT, f"{g}_light.png"))
         bpy.data.images.remove(img)

@@ -27,9 +27,6 @@ SKYLIGHTS = [
 ]
 WINDOW = dict(x0=-2.3, x1=2.3, z0=2.62, z1=3.5, panes=(10, 2), bar=0.03)   # high in the back wall
 
-# Hanging lamps: (x, y). They hang between trusses.
-PENDANTS = [(-2.1, 2.4), (2.1, 4.8), (-2.1, 7.2), (2.1, 9.6)]
-
 # Workbench along the left wall.
 BENCH = dict(x=-4.02, y0=1.3, y1=5.1, depth=0.85, height=0.92)
 PEGBOARD = dict(y0=1.1, y1=5.3, z0=1.18, z1=2.3)
@@ -85,10 +82,10 @@ SHEET_NOTES = {
 }
 
 # Light levels (Blender watts, world strength). One place to rebalance the mood.
-# The sun is the key light; everything else is there to be found in its shadows.
+# Daylight does the work: the sun is the key light and there are no lamps in the roof. The desk lamp, work light
+# and screens are small finds in its shadows.
 SUN = dict(travel=(0.802, -0.392, -1.0), strength=40.0, color="#fff0dc", angle=1.0)
-LIGHT = dict(pendant=520, pendant_front=300, pendant_up=8, skylight=13, dim=4, window=7, books=38, sky_color="#c9dcf2")
-PENDANT_TOP = 4.5   # where the lamp cords meet the roof structure
+LIGHT = dict(skylight=18, dim=7, window=7, books=26, sky_color="#c9dcf2")
 
 # Cameras: name -> (position, look-at, lens mm). "hero" matches ref/concept.png.
 CAMERAS = {

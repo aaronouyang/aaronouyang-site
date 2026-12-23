@@ -216,7 +216,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     } else {
       // Glowing parts are not baked: draw them at their own brightness and let bloom do the rest.
       // Compress the authored strengths: a bulb should bloom, not burn a white hole in the picture.
-      const strength = /pane_sun/.test(source.name) ? 2.6 : /pane_dim/.test(source.name) ? 1.15 : /bulb/.test(source.name) ? 6 : 1 + Math.log2(1 + (source.emissiveIntensity ?? 1)) * 0.42;
+      const strength = /pane_sun/.test(source.name) ? 2.6 : /pane_dim/.test(source.name) ? 1.15 : 1 + Math.log2(1 + (source.emissiveIntensity ?? 1)) * 0.42;
       const glow = new THREE.MeshBasicMaterial({ color: source.emissive?.clone().multiplyScalar(strength) ?? 0xffffff });
       mesh.material = glow;
       disposables.push(glow);

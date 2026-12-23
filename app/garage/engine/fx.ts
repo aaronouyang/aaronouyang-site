@@ -28,19 +28,17 @@ export function createAtmosphere(lights: LightInfo[], info: HazeInfo): Atmospher
   const flickers: { material: THREE.SpriteMaterial; base: number; phase: number }[] = [];
 
   for (const light of lights) {
-    const pendant = /^pendant_\d+$/.test(light.name);
     const work = light.name.startsWith("worklight");
     const lamp = light.name.includes("desklamp");
-    if (!pendant && !work && !lamp) continue;
+    if (!work && !lamp) continue;
     const color = new THREE.Color().setRGB(...light.color);
     const material = new THREE.SpriteMaterial({
       map: glowTexture, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
-      opacity: pendant ? 0.6 : work ? 0.25 : 0.45,
+      opacity: work ? 0.25 : 0.45,
     });
     const sprite = new THREE.Sprite(material);
     sprite.position.set(...light.position);
-    if (pendant) sprite.position.y -= 0.1;
-    sprite.scale.setScalar(pendant ? 0.75 : work ? 0.38 : 0.36);
+    sprite.scale.setScalar(work ? 0.38 : 0.36);
     group.add(sprite);
     disposables.push(material);
     flickers.push({ material, base: material.opacity, phase: Math.random() * 40 });

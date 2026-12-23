@@ -50,7 +50,6 @@ def materials():
     kit.textured("plywood", "plywood", tile=1.4, value=0.8, bump=0.2, grime=0.8)
     kit.textured("osb", "oriented_strand_board", tile=1.2, value=0.75, bump=0.2, grime=0.7)
     kit.flat("blockout", "#b08a5a", rough=0.8)
-    kit.flat("bulb_warm", "#ffb866", emit=40.0)
     kit.flat("pane_sun", "#fffaf0", emit=14.0)
     kit.flat("pane_dim", "#d9e4ea", emit=2.2)
 
@@ -74,7 +73,7 @@ def shell():
     ys = (Y0, -3.0, 2.0, 7.0, Y1)
     for y0, y1, weight in zip(ys, ys[1:], (0.15, 1.6, 1.2, 0.8)):
         for sx in (-1, 1):
-            w = HW   # stop at the wall's inner face: outer faces are culled for the bake, so floor under the wall sees full sun
+            w = HW + 0.015   # just under the walls, so the piers' small set-back never opens a gap
             add(box("floor", (w, y1 - y0, 0.2), loc=(sx * w / 2, (y0 + y1) / 2, -0.2), material="floor"))["texel_weight"] = weight
     # Checker-plate covers: a trench across the room, and an old pit in the bay.
     for x0, x1 in ((-4.42, -1.5), (-1.48, 1.48), (1.5, 4.42)):
@@ -243,25 +242,6 @@ def props():
         if z in (None, 0.0) and "rx" in opt:
             kit.rest_on(ob, 0.0)
         out.append(ob)
-    for x, y in plan.PENDANTS:
-        lamp = kit.asset("hanging_industrial_lamp", loc=(x, y, 0), group="lamps")
-        # The scan hangs from its origin; lift it so the top of its cord meets the roof.
-        lo, hi = kit.lib.bounds(lamp)
-        lamp.location.z += plan.PENDANT_TOP - hi.z
-        bpy.context.view_layer.update()
-        out.append(lamp)
-    # The scan's shades are nearly white and read as switched off by day: darken the enamel.
-    for slot in out[-1].material_slots:
-        tree = slot.material.node_tree
-        base = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
-        if base.is_linked:
-            src = base.links[0].from_socket
-            mul = tree.nodes.new("ShaderNodeMixRGB")
-            mul.blend_type = "MULTIPLY"
-            mul.inputs["Fac"].default_value = 1.0
-            mul.inputs["Color2"].default_value = (0.24, 0.27, 0.25, 1)
-            tree.links.new(src, mul.inputs["Color1"])
-            tree.links.new(mul.outputs["Color"], base)
     return out
 
 
@@ -368,19 +348,8 @@ def sheets():
 
 def lights():
     """Room lighting. Lights that belong to a part (work light, neon, screens, desk lamp) are made by that part."""
-    for i, (x, y) in enumerate(plan.PENDANTS):
-        z = plan.PENDANT_TOP - 1.2   # just inside the shade
-        kit.spot_light(f"pendant_{i}", (x, y, z), (x, y, 0), plan.LIGHT["pendant" if y > 5 else "pendant_front"], "#ffb066", angle=150, blend=0.7,
-                       radius=0.1)
-        # Vented shades leak a little light upward, which is what shows the roof.
-        kit.point_light(f"pendant_up_{i}", (x, y, z + 0.5), plan.LIGHT["pendant_up"], "#ffb066", radius=0.15)
-        bulb = kit.sphere(f"bulb_{i}", 0.045, loc=(x, y, z + 0.02), material="bulb_warm", u=12, v=8)
-        kit.tag(bulb, group="emit")
-        # The lit diffuser in the mouth of the shade, which is what you actually see glowing from the floor.
-        mouth = cyl(f"diffuser_{i}", 0.16, 0.05, loc=(x, y, plan.PENDANT_TOP - 1.33), material="bulb_warm", segments=20)
-        kit.tag(mouth, group="emit")
-    # A little warm light of its own for the books, as if from the front lamp.
-    kit.spot_light("books_key", (-3.0, 0.9, 2.7), (-4.05, 1.95, 0.95), plan.LIGHT["books"], "#ffbe85", angle=46, blend=0.8, radius=0.06)
+    # A little soft daylight of its own for the books, which would otherwise sit in full shadow.
+    kit.spot_light("books_key", (-3.0, 0.9, 2.7), (-4.05, 1.95, 0.95), plan.LIGHT["books"], "#fff0dc", angle=50, blend=1.0, radius=0.3)
     # The sun, and the cool sky light that comes in with it through each opening.
     data = bpy.data.lights.new("sun", "SUN")
     data.energy, data.angle, data.color = plan.SUN["strength"], R(plan.SUN["angle"]), kit.srgb(plan.SUN["color"])[:3]
