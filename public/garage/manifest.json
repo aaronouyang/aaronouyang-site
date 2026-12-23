@@ -137,9 +137,9 @@
   },
   "right": {
    "normal": true,
-   "tris": 52835,
-   "texels_per_m": 222,
-   "fill": 0.65,
+   "tris": 52831,
+   "texels_per_m": 218,
+   "fill": 0.62,
    "size": 2048
   },
   "shell": {

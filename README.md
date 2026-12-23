@@ -26,5 +26,5 @@ The home page opens as a 3D garage: each section of the site is an object in it 
   2. `Blender -b --factory-startup -P tools/garage/build_scene.py -- --render hero` builds `work/garage.blend` and a check render.
   3. `Blender -b --factory-startup -P tools/garage/bake.py -- --samples 256` bakes colour, roughness/metal and path-traced light into atlases.
   4. `node tools/garage/pack.mjs` compresses everything into `public/garage/`.
-- The blueprint and posters in `tools/garage/textures/` were generated with `tools/garage/gen_image.mjs`. Lettering fonts are under the SIL Open Font License.
+- The blueprint in `tools/garage/textures/` was generated with `tools/garage/gen_image.mjs`. Lettering fonts are under the SIL Open Font License.
 - In development, `window.__garage` exposes the scene and camera for tuning.

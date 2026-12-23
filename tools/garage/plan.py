@@ -71,7 +71,7 @@ PROPS = [
 ]
 
 # Printed and written sheets. Images are files in tools/garage/textures; notes are lettered in Blender.
-SHEET_IMAGES = {"sheet_blueprint": "blueprint.png", "sheet_poster_0": "poster_0.png", "sheet_poster_1": "poster_1.png"}
+SHEET_IMAGES = {"sheet_blueprint": "blueprint.png"}
 SHEET_NOTES = {
     "sheet_note_0": ["GitHub", "github.com/aaronouyang"],
     "sheet_note_1": ["LinkedIn", "aaronletianouyang"],

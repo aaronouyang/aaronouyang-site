@@ -1,7 +1,7 @@
 """Right wall of the garage (inner face x = +4.5), from the front opening back to the shelves.
 
 3D printer on a steel cart (hotspot "three"), cork notice board and wall payphone (hotspot "contact"),
-red tool chest on the existing tool cart, dressed shelf units, dartboard and two blank posters.
+red tool chest on the existing tool cart, dressed shelf units and dartboard.
 
 Shelf heights in SPEC were measured by ray-casting down through the plan.PROPS shelf assets:
   steel_frame_shelves_03 (x 3.78..4.42): y < 8.30 half: 0.658, 1.087, 1.753, top 2.301
@@ -100,9 +100,7 @@ SPEC = {
         ("spray_paint_bottles", 4.10, 10.55, 1.145, 90, 0.3, 1.0),
         ("cardboard_box_01", 4.20, 10.30, 1.651, 0, 0.12, 1.0),
     ],
-    # --- free wall at the front: dartboard and two blank posters
-    "posters": [("sheet_poster_0", 0.70, 1.90), ("sheet_poster_1", 1.30, 1.90)],
-    "poster_size": (0.56, 0.80),
+    # --- free wall at the front: dartboard
     "dartboard": dict(y=1.85, z=1.73, rz=-90, decimate=0.5, back=0.50, back_t=0.02),
     "darts": [(0.03, 0.05), (-0.06, -0.02), (0.01, -0.09)],
 }
@@ -226,7 +224,6 @@ def _materials():
     kit.flat("rw_paper_yellow", "#f2e27a", rough=0.8)
     kit.flat("rw_paper_yellow2", "#f7d84a", rough=0.8)
     kit.flat("rw_paper_kraft", "#c29a63", rough=0.9)
-    kit.flat("rw_poster_blank", "#dcd6c9", rough=0.85)
     for name, col in (("red", "#c8282a"), ("blue", "#2a5cc8"), ("green", "#2c9a4a"), ("yellow", "#e8c020")):
         kit.flat(f"rw_pin_{name}", col, rough=0.3)
     kit.flat("rw_dart_flight", "#c42a2a", rough=0.5)
@@ -658,11 +655,6 @@ def _shelves():
 
 
 def _front_wall():
-    pw, ph = SPEC["poster_size"]
-    for name, y, z in SPEC["posters"]:
-        q = kit.lib.quad_uv(name, pw, ph, loc=(WALL_X - 0.003, y, z), rot=(0, 0, R(-90)), material="rw_poster_blank")
-        q["size_m"] = [pw, ph]
-        _keep(q, "rightwall")
     d = SPEC["dartboard"]
     board = kit.asset("dartboard", rz=d["rz"], decimate=d["decimate"])
     back = kit.box("dartboard_back", (d["back_t"], d["back"], d["back"]), loc=(WALL_X - d["back_t"] / 2, d["y"], d["z"]),
