@@ -15,12 +15,12 @@ The goal of this site is to act as a living portfolio, highlighting both technic
 
 ## The garage
 
-The home page opens as a 3D garage: each section of the site is an object in it (the covered car is About, the blueprint is Projects, the books are Writing, the televisions are Videos, the printer is 3D, the notice board is Contact). It mounts over the regular page, which stays in the HTML as the plain version, and is all that phones and tablets ever get. It is also what visitors get with reduced motion on, without WebGL, or after choosing "plain site".
+The home page opens as a 3D garage: each section of the site is an object in it (the covered car is About, the blueprint is Projects, the books are Writing, the televisions are Videos, the printer is 3D, the notice board is Links). It mounts over the regular page, which stays in the HTML as the plain version, and is all that phones and tablets ever get. It is also what visitors get with reduced motion on, without WebGL, or after choosing "plain site".
 
 - `app/garage/` is the experience: `GarageExperience.tsx` (menu, labels, job-card panels, mode switching) and `engine/` (Three.js viewer for the baked scene, plus live sun shafts and dust).
 - `app/content.ts` is the shared copy for the plain pages and the panels.
 - The two versions never link into each other. The only crossings are "plain site" (top left in the garage) and the garage button (top right on plain pages); `app/mode.ts` remembers the choice. Crossing keeps your place in both directions (projects to projects, an open post to its page); `app/garage/places.ts` is the one map of which page matches which spot. Anything on this site that a card links to opens inside the garage: posts and the OLED checker open in the card, and links to other sections move to that object.
-- `/?at=projects` (or `about`, `writing`, `videos`, `three`, `contact`) opens on that object. `/?plain` and `/?garage` force a mode.
+- `/?at=projects` (or `about`, `writing`, `videos`, `three`, `contact` for Links) opens on that object. `/?plain` and `/?garage` force a mode.
 - The scene is built and baked in Blender, headless, from `tools/garage/` (see `CLAUDE.md` for the rules):
   1. `node tools/garage/fetch_assets.mjs` downloads the CC0 Poly Haven props and textures listed in `assets.json`.
   2. `Blender -b --factory-startup -P tools/garage/build_scene.py -- --render hero` builds `work/garage.blend` and a check render.

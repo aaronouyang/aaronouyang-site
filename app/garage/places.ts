@@ -26,7 +26,7 @@ export function placeFor(href: string): Place | null {
   return PLACES[path] ?? null;
 }
 
-/** The plain page for a spot. Contact has no page of its own: its links are in every page's footer. */
+/** The plain page for a spot. Links have no page of their own: they are in every page's footer. */
 export function pageFor({ section, detail }: Place): string {
   if (section === "writing" && detail) return POST + detail;
   const match = Object.entries(PLACES).find(([, p]) => p.section === section && (p.detail ?? null) === (detail ?? null));

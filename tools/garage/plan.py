@@ -78,7 +78,7 @@ SHEET_NOTES = {
     "sheet_note_2": ["YouTube", "@aaron_ouyang"],
     "sheet_note_3": ["Email", "aaron.ouyang05", "@gmail.com"],
     "sheet_note_4": ["To do", "- finish the garage", "- drive more", "- write it down"],
-    "sheet_clipboard": ["Resume", "ask, or see", "the contact panel"],
+    "sheet_clipboard": ["Resume", "ask, or see", "the links"],
 }
 
 # Light levels (Blender watts, world strength). One place to rebalance the mood.

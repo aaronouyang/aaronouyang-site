@@ -7,7 +7,7 @@ export const SECTIONS: { id: SectionId; label: string; title: string; object: st
   { id: "writing", label: "writing", title: "Writing", object: "the stack of books" },
   { id: "videos", label: "videos", title: "Videos", object: "the old televisions" },
   { id: "three", label: "3D", title: "3D Work", object: "the printer on the cart" },
-  { id: "contact", label: "contact", title: "Contact", object: "the notice board" },
+  { id: "contact", label: "links", title: "Links", object: "the notice board" },
 ];
 
 export const isSection = (value: string | null): value is SectionId => SECTIONS.some((s) => s.id === value);
