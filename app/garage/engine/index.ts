@@ -1,17 +1,20 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { GarageCallbacks, GarageContent, GarageHandle, SectionId } from "../types";
 import { createAtmosphere, type LightInfo } from "./fx";
 import type { HazeInfo } from "./haze";
 import { Picture } from "./picture";
 import { createScreens } from "./screens";
+import { atlasLoader, breathe, persist, reflections } from "./textures";
 
 type Vec3 = [number, number, number];
 type View = { position: Vec3; target: Vec3; lens: number };
 type Manifest = {
-  groups: Record<string, { tris: number; size: number; normal?: boolean }>;
+  groups: Record<string, { tris: number; size: number; normal?: boolean; color: "ktx2" | "webp" }>;
+  /** Changes with every bake, so browsers can keep the files for good. */
+  version: string;
+  probe_range: number;
   light_range: number;
   views: Record<string, View>;
   hotspots: Record<string, { center: Vec3; half: Vec3; groups: string[] }>;
@@ -75,21 +78,14 @@ function bakedSurface(material: THREE.MeshStandardMaterial, room: Manifest["room
         }`,
       )
       .replace("#include <envmap_physical_pars_fragment>", boxedReflections)
-      .replace("#include <lights_fragment_maps>", bakedLight);
+      .replace("#include <lights_fragment_maps>", bakedLight)
+      // Roughness and metal share one texture, red and green, read once.
+      .replace("#include <roughnessmap_fragment>", "vec2 roughMetal = texture2D( roughnessMap, vRoughnessMapUv ).rg;\nfloat roughnessFactor = roughness * roughMetal.r;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalness * roughMetal.g;")
+      // The hover glow is the object's own colour, already at hand.
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= diffuseColor.rgb;");
   };
   return material;
-}
-
-/** Connections hiccup. Try a file a few times before giving up on the whole garage. */
-async function persist<T>(load: () => Promise<T>): Promise<T> {
-  for (const pause of [400, 1500]) {
-    try {
-      return await load();
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, pause));
-    }
-  }
-  return load();
 }
 
 /** Vertical field of view for a 36 mm-wide sensor at this aspect, never narrower than the 16:9 framing. */
@@ -126,45 +122,37 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // Low-memory machines get the half-size atlases: a quarter of the texture memory.
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
   const lean = memory <= 4 || Math.min(screen.width, screen.height) < 720;
-  const texDir = lean ? "tex/half" : "tex";
-  const textures: THREE.Texture[] = [];
-  const loader = new THREE.TextureLoader();
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const tex = async (name: string, color: boolean): Promise<THREE.Texture> => {
-    const t = await persist(() => loader.loadAsync(`${BASE}/${texDir}/${name}.webp`));
-    t.flipY = false;
-    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = Math.min(8, maxAniso);
-    textures.push(t);
+  const atlases = atlasLoader(renderer, BASE, manifest.version, lean);
+  const counted = async <T>(work: Promise<T>) => {
+    const result = await work;
     step();
-    return t;
+    return result;
   };
 
   const gltfLoader = new GLTFLoader();
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-  const [gltf, probe, ...maps] = await Promise.all([
-    persist(() => gltfLoader.loadAsync(`${BASE}/garage.glb`)).then((g) => (step(), g)),
-    persist(() => new HDRLoader().loadAsync(`${BASE}/probe.hdr`)).then((t) => (step(), t)),
-    ...groupNames.map((g) => Promise.all([tex(`${g}_color`, true), tex(`${g}_orm`, false), tex(`${g}_light`, true), manifest.groups[g].normal ? tex(`${g}_normal`, false) : (step(), null)])),
+  const [gltf, environment, ...maps] = await Promise.all([
+    counted(persist(() => gltfLoader.loadAsync(`${BASE}/garage.glb?v=${manifest.version}`))),
+    counted(reflections(renderer, `${BASE}/probe.webp?v=${manifest.version}`, manifest.probe_range)),
+    ...groupNames.map((g) => Promise.all([
+      counted(atlases.color(g, manifest.groups[g].color)),
+      counted(atlases.pair(g, "orm")),
+      counted(atlases.light(g)),
+      counted(manifest.groups[g].normal ? atlases.pair(g, "normal") : Promise.resolve(null)),
+    ])),
   ]);
-
-  // Reflections come from a panorama rendered inside the room.
-  probe.mapping = THREE.EquirectangularReflectionMapping;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environment = pmrem.fromEquirectangular(probe).texture;
-  probe.dispose();
-  pmrem.dispose();
+  await atlases.upload();
 
   // ---- materials: baked colour, roughness/metal and light share one atlas per group
   const baked = new Map<string, THREE.MeshStandardMaterial>();
   groupNames.forEach((g, i) => {
     const [color, orm, light, normal] = maps[i];
     const material = bakedSurface(new THREE.MeshStandardMaterial({
-      map: color, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1,
+      map: color, roughnessMap: orm, roughness: 1, metalness: 1,
       lightMap: light, lightMapIntensity: manifest.light_range * Math.PI,
-      envMap: environment, envMapIntensity: 1, 
-      // Hovering an object lifts its own colour a little.
-      emissiveMap: color, emissive: 0xffffff, emissiveIntensity: 0,
+      envMap: environment.texture, envMapIntensity: 1,
+      // Hovering an object lifts its own colour a little (see bakedSurface).
+      emissive: 0xffffff, emissiveIntensity: 0,
       // No tangents in the file, so three derives them from the UVs, whose v runs the other way.
       normalMap: normal, normalScale: new THREE.Vector2(1, -1),
     }), manifest.room);
@@ -443,6 +431,9 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   } catch {
     // The first frame compiles on demand instead.
   }
+  // One frame before anyone is looking, so whatever the browser puts off until first use is already done.
+  picture.render(0);
+  await breathe();
   callbacks.onProgress?.(1);
   callbacks.onReady?.();
   frame = requestAnimationFrame(tick);
@@ -494,7 +485,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       for (const d of disposables) d.dispose();
       screens.dispose();
       atmosphere.dispose();
-      for (const t of textures) t.dispose();
+      atlases.dispose();
       for (const m of baked.values()) m.dispose();
       picture.dispose();
       renderer.dispose();
