@@ -2,8 +2,8 @@ import type { MouseEvent, ReactNode } from "react";
 import { bio, footerLinks, oledIntro, projects, threeD } from "../content";
 import OledChecker from "../oled/OledChecker";
 import OledExplainer from "../oled/OledExplainer";
-import { siteUrl } from "../site";
 import type { Video } from "../videos/data";
+import { placeFor, type Place } from "./places";
 import { SECTIONS, type SectionId } from "./types";
 
 /** A post with its body already rendered on the server, so the garage needs no Markdown parser. */
@@ -28,25 +28,6 @@ function Arrow() {
   );
 }
 
-/** Where each plain page's content is found in the garage. */
-const PLACES: Record<string, { section: SectionId; detail?: string }> = {
-  "/": { section: "about" },
-  "/projects": { section: "projects" },
-  "/oled": { section: "projects", detail: "oled" },
-  "/writing": { section: "writing" },
-  "/videos": { section: "videos" },
-  "/3d": { section: "three" },
-};
-
-/** The place in the garage for a link to this site, or null for a link that leaves it. */
-function placeFor(href: string, posts: GaragePost[]) {
-  const url = new URL(href, siteUrl);
-  if (url.hostname.replace(/^www\./, "") !== new URL(siteUrl).hostname.replace(/^www\./, "")) return null;
-  const path = url.pathname.replace(/(.)\/$/, "$1");
-  const post = posts.find((p) => path === `/writing/${p.slug}`);
-  return post ? { section: "writing" as const, detail: post.slug } : PLACES[path] ?? null;
-}
-
 /**
  * The card a section is read from. Nothing in here may link to a page of this site: that would drop
  * the visitor into the plain version. Links either leave the site in a new tab or open within the card.
@@ -58,14 +39,14 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
   const open = !!post || oled;
   const title = post?.title ?? (oled ? "OLED Wallpaper Checker" : id === "about" ? "Aaron Ouyang" : section.title);
 
-  const goTo = (place: { section: SectionId; detail?: string }) => {
+  const goTo = (place: Place) => {
     onSection(place.section);
     if (place.detail) onDetail(place.detail);
   };
   // Posts can link to other pages of this site; go to the object instead of the page.
   const followInside = (event: MouseEvent) => {
     const href = (event.target as HTMLElement).closest("a")?.getAttribute("href");
-    const place = href ? placeFor(href, posts) : null;
+    const place = href ? placeFor(href) : null;
     if (!place) return;
     event.preventDefault();
     goTo(place);
@@ -151,7 +132,7 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
         {id === "projects" && !oled && (
           <div className="garage-list">
             {projects.map((project) => {
-              const place = placeFor(project.href, posts);
+              const place = placeFor(project.href);
               return (
               <article key={project.title} className="garage-entry">
                 <h3>

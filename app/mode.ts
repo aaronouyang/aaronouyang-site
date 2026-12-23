@@ -48,20 +48,21 @@ export function stayPlain() {
   }
 }
 
-/** The section the garage opens on, so that reloading, or coming from its plain page, lands in the same place. */
-export function rememberSection(id: string | null) {
+/** Where the garage opens, so that reloading, or coming from the matching plain page, lands in the same spot. */
+export function rememberPlace(section: string | null, detail?: string | null) {
   try {
-    if (id) sessionStorage.setItem(AT_KEY, id);
+    if (section) sessionStorage.setItem(AT_KEY, detail ? `${section}/${detail}` : section);
     else sessionStorage.removeItem(AT_KEY);
   } catch {
     // It opens on the wide view instead.
   }
 }
 
-export function rememberedSection(): string | null {
+export function rememberedPlace(): { section: string | null; detail: string | null } {
   try {
-    return sessionStorage.getItem(AT_KEY);
+    const [section, detail] = (sessionStorage.getItem(AT_KEY) ?? "").split("/");
+    return { section: section || null, detail: detail || null };
   } catch {
-    return null;
+    return { section: null, detail: null };
   }
 }

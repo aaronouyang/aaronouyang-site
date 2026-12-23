@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { chooseMode, garageAllowed, rememberSection, rememberedSection, savedMode } from "../mode";
+import { chooseMode, garageAllowed, rememberPlace, rememberedPlace, savedMode } from "../mode";
 import type { Video } from "../videos/data";
 import GaragePanel, { type GaragePost } from "./GaragePanel";
 import "./garage.css";
+import { pageFor } from "./places";
 import { discardGarage, enterGarage, leaveGarage } from "./session";
 import { SECTIONS, isSection, type GarageHandle, type SectionId } from "./types";
 
@@ -12,14 +14,16 @@ type Mode = "pending" | "plain" | "garage";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
+type Start = { section: SectionId; detail: string | null };
+
+function readPreference(): { mode: "plain" | "garage"; at: Start | null } {
   // Before anything else, so neither a shared garage link nor an old choice can bring it up.
   if (!garageAllowed()) return { mode: "plain", at: null };
   const params = new URLSearchParams(window.location.search);
   const at = params.get("at");
   const saved = savedMode();
-  const last = rememberedSection();
-  const startAt = isSection(at) ? at : isSection(last) ? last : null;
+  const last = rememberedPlace();
+  const startAt = isSection(at) ? { section: at, detail: null } : isSection(last.section) ? { section: last.section, detail: last.detail } : null;
   if (params.has("plain")) return { mode: "plain", at: null };
   if (params.has("garage") || isSection(at)) return { mode: "garage", at: startAt };
   if (saved === "plain") return { mode: "plain", at: null };
@@ -31,6 +35,7 @@ function readPreference(): { mode: "plain" | "garage"; at: SectionId | null } {
 type Props = { posts: GaragePost[]; videos: Video[] };
 
 export default function GarageExperience({ posts, videos }: Props) {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("pending");
   // A garage that will not load says so, unless the visitor never asked for one: then they just get the plain page.
   const [failed, setFailed] = useState(false);
@@ -45,8 +50,9 @@ export default function GarageExperience({ posts, videos }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<GarageHandle | null>(null);
-  const startAtRef = useRef<SectionId | null>(null);
+  const startAtRef = useRef<Start | null>(null);
   const lostAt = useRef(0);
+  const [backTo, setBackTo] = useState("/");
 
   const content = useMemo(
     () => ({
@@ -63,6 +69,7 @@ export default function GarageExperience({ posts, videos }: Props) {
   useIsoLayoutEffect(() => {
     const preference = readPreference();
     startAtRef.current = preference.at;
+    if (preference.at) setBackTo(pageFor(preference.at));
     const params = new URLSearchParams(window.location.search);
     if (params.has("garage") || params.has("plain") || params.has("at")) {
       chooseMode(preference.mode);
@@ -83,11 +90,16 @@ export default function GarageExperience({ posts, videos }: Props) {
     setDetail(null);
     if (id) setEntered(true);
     handleRef.current?.focus(id);
-    rememberSection(id);
+    rememberPlace(id);
   }, []);
-  const live = useRef({ select, detail });
+  const openDetail = useCallback((next: string | null) => {
+    setDetail(next);
+    // Always follows a select(), so the section on record is the one this belongs to.
+    rememberPlace(rememberedPlace().section, next);
+  }, []);
+  const live = useRef({ select, openDetail, detail });
   useEffect(() => {
-    live.current = { select, detail };
+    live.current = { select, openDetail, detail };
   });
 
   useIsoLayoutEffect(() => {
@@ -110,10 +122,14 @@ export default function GarageExperience({ posts, videos }: Props) {
     enterGarage({
       stage,
       content,
-      startAt,
+      startAt: startAt?.section ?? null,
       callbacks: {
         onProgress: (fraction) => !gone && setProgress(fraction),
-        onReady: () => !gone && setReady(true),
+        onReady: () => {
+          if (gone) return;
+          setReady(true);
+          setBackTo("/");
+        },
         onSelect: (id) => !gone && live.current.select(id),
         onLost: () => {
           if (gone) return;
@@ -146,7 +162,9 @@ export default function GarageExperience({ posts, videos }: Props) {
       if (gone) return;
       handleRef.current = handle;
       // Opening on a section goes through the same path as clicking it.
-      if (startAt) live.current.select(startAt);
+      if (!startAt) return;
+      live.current.select(startAt.section);
+      if (startAt.detail) live.current.openDetail(startAt.detail);
     }, fail);
 
     return () => {
@@ -172,20 +190,29 @@ export default function GarageExperience({ posts, videos }: Props) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       // One step at a time: out of the post, then out of the card.
-      if (live.current.detail) setDetail(null);
+      if (live.current.detail) live.current.openDetail(null);
       else live.current.select(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mode]);
 
+  // The plain page showing the same thing. While still loading, that is the page the visitor came from.
+  const page = focus ? pageFor({ section: focus, detail }) : backTo;
+  useEffect(() => {
+    if (mode === "garage" && page !== "/") router.prefetch(page);
+  }, [mode, page, router]);
+
   if (mode !== "garage") return null;
 
   const leave = () => {
     chooseMode("plain");
+    rememberPlace(null);
     startAtRef.current = null;
-    rememberSection(null);
+    // Another page: the garage stays up until that page is ready, so the home page never flashes past.
+    if (page !== "/") return router.push(page);
     setMode("plain");
+    if (focus === "contact") requestAnimationFrame(() => document.querySelector(".site-footer")?.scrollIntoView({ block: "end" }));
   };
 
   return (
@@ -253,7 +280,7 @@ export default function GarageExperience({ posts, videos }: Props) {
           detail={detail}
           posts={posts}
           videos={videos}
-          onDetail={setDetail}
+          onDetail={openDetail}
           onSection={select}
           onClose={() => select(null)}
         />

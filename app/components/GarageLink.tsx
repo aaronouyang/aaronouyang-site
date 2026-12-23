@@ -2,21 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { chooseMode, garageAllowed, rememberSection, stayPlain } from "../mode";
-
-const stops: [string, string][] = [
-  ["/projects", "projects"],
-  ["/oled", "projects"],
-  ["/writing", "writing"],
-  ["/videos", "videos"],
-  ["/3d", "three"],
-];
+import { chooseMode, garageAllowed, rememberPlace, stayPlain } from "../mode";
+import { placeFor } from "../garage/places";
 
 /** Header button that swaps the plain site for the 3D garage. Hidden on phones and tablets, in globals.css. */
 export default function GarageLink() {
   const pathname = usePathname();
   const router = useRouter();
-  const stop = stops.find(([path]) => pathname.startsWith(path))?.[1] ?? "about";
+  const { section, detail } = placeFor(pathname) ?? { section: "about" };
 
   // Every page but "/" exists only as a plain page, so being on one means this tab is in the plain site.
   useEffect(() => {
@@ -28,7 +21,7 @@ export default function GarageLink() {
   return (
     <a
       className="drive-link"
-      href={`/?garage&at=${stop}`}
+      href={`/?garage&at=${section}`}
       onClick={(event) => {
         // Opening in a new tab uses the address above, which carries everything the new tab needs.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -39,7 +32,7 @@ export default function GarageLink() {
         }
         // Move without reloading, so a garage this tab already has is still there.
         chooseMode("garage");
-        rememberSection(stop);
+        rememberPlace(section, detail);
         router.push("/");
       }}
     >
