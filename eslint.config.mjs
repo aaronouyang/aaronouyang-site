@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party code copied from three.js by tools/garage/pack.mjs:
+    "public/garage/basis/**",
   ]),
 ]);
 
