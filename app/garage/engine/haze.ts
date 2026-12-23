@@ -67,7 +67,7 @@ export const sunVisibility = /* glsl */ `
 const vertexShader = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 1.0, 1.0 ); }`;
 
 /**
- * Dusty air. Marches each view ray through the room at half resolution, adding light wherever the ray is
+ * Dusty air. Marches each view ray through the room at low resolution, adding light wherever the ray is
  * in the sun, then lays the result over the picture with a blur that respects edges. It also replaces any
  * invalid pixel before bloom can smear it into a black block, so it must run straight after the render.
  */
@@ -138,8 +138,8 @@ export class HazePass extends Pass {
           float depth = texture2D( tDepth, vUv ).x;
           float here = near * far / ( far - depth * ( far - near ) );
           vec3 sum = vec3( 0.0 ); float total = 1e-4;
-          for ( int x = -2; x <= 2; x++ ) for ( int y = -2; y <= 2; y++ ) {
-            vec4 h = texture2D( tHaze, vUv + vec2( float( x ), float( y ) ) * texel );
+          for ( int x = -1; x <= 1; x++ ) for ( int y = -1; y <= 1; y++ ) {
+            vec4 h = texture2D( tHaze, vUv + vec2( float( x ), float( y ) ) * texel * 1.25 );
             float w = 1.0 / ( 1.0 + 9.0 * abs( h.a - here ) / max( here * 0.12, 0.05 ) );
             sum += h.rgb * w; total += w;
           }
@@ -150,7 +150,9 @@ export class HazePass extends Pass {
   }
 
   setSize(width: number, height: number) {
-    const w = Math.max(1, Math.ceil(width / 2)), h = Math.max(1, Math.ceil(height / 2));
+    // Haze is soft, so its cost need not grow with the screen: at most about 500 lines, whatever the display.
+    const scale = Math.min(0.5, 500 / height);
+    const w = Math.max(1, Math.ceil(width * scale)), h = Math.max(1, Math.ceil(height * scale));
     this.half.setSize(w, h);
     this.combine.uniforms.texel.value.set(1 / w, 1 / h);
   }

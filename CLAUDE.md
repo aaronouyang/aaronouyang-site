@@ -13,12 +13,14 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - **Numbers before geometry.** Room sizes, prop positions, cameras and light levels live in `tools/garage/plan.py`; each code-built part keeps its own numbers in the `SPEC` dict at the top of `tools/garage/props/<part>.py`. Change the number, not a literal further down.
 - **One part per builder.** Parts in `tools/garage/props/` follow the contract in its README and are checked alone with `part_preview.py` before the whole scene is rebuilt.
 - **Order of work:** space, then models, then textures and grime, then light, then bake. Check a grey (clay) render before spending time on materials.
-- **Look at every build.** After any change, render the same camera as `tools/garage/ref/concept.png` and compare side by side. Preview renders go to `tools/garage/work/` (gitignored).
+- **Look at every build.** After any change, render the same camera as `tools/garage/ref/concept_day.png` (the current daylight look; `concept.png` was the earlier night version) and compare side by side. Preview renders go to `tools/garage/work/` (gitignored).
 - **Measure, don't eyeball.** Report bounding sizes, triangle counts and gaps (anything resting on a surface must have a 0 mm gap) as numbers.
 - **The builder does not grade its own work.** A fresh agent that has seen nothing else gets the render and the reference and returns at most 5 problems, each with a fix stated in numbers. At most 3 fix rounds per part, then stop and report.
 - **Ruler vs sculpt.** Anything measurable (benches, trusses, tripods, a 3D printer) is built in code. Anything organic comes from a scanned asset; do not sculpt in code.
-- **Assets:** scanned props and surface textures are CC0 from Poly Haven, listed in `tools/garage/assets.json` and fetched by `node tools/garage/fetch_assets.mjs` into `tools/garage/cache/` (gitignored). Generated images use `tools/garage/gen_image.mjs` (needs `OPENROUTER_API_KEY` in `.env.local`); never send the owner's name or personal details in a prompt.
+- **Assets:** scanned props and surface textures are CC0 from Poly Haven, listed in `tools/garage/assets.json` and fetched by `node tools/garage/fetch_assets.mjs` into `tools/garage/cache/` (gitignored). Generated images use `tools/garage/gen_image.mjs` (needs `OPENROUTER_API_KEY` in `.env.local`); never send the owner's name or personal details in a prompt, and that includes screenshots: hide the site interface before using one as an input image.
 - **Everything is re-baked.** Source materials are only inputs: the web build uses baked atlases (colour, roughness/metal, light), so node complexity is free but texel density is not.
+- **Light and render are Cycles**, both previews and bakes. Mood lives in `SUN`, `LIGHT` and `SKYLIGHTS` in `plan.py`; wall, floor and cladding materials are layered in `surfaces.py`. The sun is the key; keep fills low, because contrast is the look.
+- **Live in the browser, not baked:** sun shafts (`app/garage/engine/haze.ts`), dust, bloom, grade. The haze works out its beams from the skylight positions the bake writes to the manifest, so it always matches the baked light.
 - **Commit before any big rebuild.**
 
 ## Lessons
@@ -34,3 +36,8 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Flat metal in a night scene looks dead until it has something to reflect; a wet floor is only convincing once the probe is box-projected.
 - Judge brightness from numbers, not the preview: the first lighting pass was about a third as bright and far cooler than the concept, and only a side-by-side pixel comparison showed it.
 - Black blocks on screen mean one invalid (NaN) pixel reached the bloom blur. The cause was `pow()` of a value that multisampling had extrapolated just below zero at an edge; it only showed as blocks on some GPUs. Clamp before `pow`, never call `smoothstep` with its edges reversed, and keep the sanitize pass ahead of bloom. To check, render the raw scene to a float target while moving the camera and count non-finite pixels.
+- Cycles ignores its denoiser when baking. `denoise()` in `bake.py` runs each light map through the compositor's instead; without it, walls come out speckled.
+- Light maps store the square root of the light. Shadows need the 8 bits more than highlights do.
+- Join objects only after applying their transforms, or object-space textures shift with whichever object the others are joined to.
+- Each object gets a square in the atlas, so split long walls and floors into roughly square pieces or most of the texture is wasted.
+- Foggy picture? Turn the haze off first. If it is still foggy it is bloom from the glass (`pane_sun` strength), not haze.

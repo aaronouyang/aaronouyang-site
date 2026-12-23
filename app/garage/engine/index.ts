@@ -275,7 +275,19 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
 
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  // Sharpness gives way before smoothness: a machine that cannot keep up drops resolution a step at a time.
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  let slowTime = 0, slowFrames = 0;
+  const keepUp = (raw: number) => {
+    if (raw > 0.25) return; // a stall or a hidden tab says nothing about the GPU
+    slowTime += raw;
+    if (++slowFrames < 45) return;
+    if (slowTime / slowFrames > 1 / 50 && ratio > 1) {
+      ratio = Math.max(1, ratio - 0.25);
+      resize();
+    }
+    slowTime = slowFrames = 0;
+  };
   const resize = () => {
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
@@ -359,6 +371,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     timer.update(now);
     if (!running) return;
     const dt = Math.min(timer.getDelta(), 0.05);
+    keepUp(timer.getDelta());
 
     wantPos.set(...view.position);
     wantLook.set(...view.target);

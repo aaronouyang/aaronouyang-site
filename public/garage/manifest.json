@@ -1,9 +1,9 @@
 {
  "haze": {
   "travel": [
-   0.5519,
-   -0.7459,
-   0.3729
+   0.5983,
+   -0.746,
+   0.2924
   ],
   "ridge": 5.1,
   "slope": 0.311111111111111,
@@ -75,86 +75,86 @@
   "car": {
    "normal": true,
    "tris": 22777,
-   "texels_per_m": 118,
+   "texels_per_m": 238,
    "fill": 0.55,
-   "size": 1024
+   "size": 2048
   },
   "floor": {
    "normal": true,
    "tris": 1038,
-   "texels_per_m": 86,
-   "fill": 0.71,
-   "size": 2048
+   "texels_per_m": 174,
+   "fill": 0.72,
+   "size": 4096
   },
   "hero_3d": {
    "normal": false,
    "tris": 4274,
-   "texels_per_m": 388,
-   "fill": 0.6,
-   "size": 512
+   "texels_per_m": 788,
+   "fill": 0.62,
+   "size": 1024
   },
   "hero_contact": {
    "normal": false,
    "tris": 28977,
-   "texels_per_m": 414,
-   "fill": 0.71,
-   "size": 1024
+   "texels_per_m": 841,
+   "fill": 0.73,
+   "size": 2048
   },
   "hero_projects": {
    "normal": false,
    "tris": 4486,
-   "texels_per_m": 748,
-   "fill": 0.75,
-   "size": 1024
+   "texels_per_m": 1508,
+   "fill": 0.77,
+   "size": 2048
   },
   "hero_videos": {
    "normal": false,
    "tris": 8716,
-   "texels_per_m": 202,
-   "fill": 0.73,
-   "size": 512
+   "texels_per_m": 410,
+   "fill": 0.75,
+   "size": 1024
   },
   "hero_writing": {
    "normal": false,
    "tris": 15775,
-   "texels_per_m": 281,
-   "fill": 0.65,
-   "size": 512
+   "texels_per_m": 582,
+   "fill": 0.69,
+   "size": 1024
   },
   "left": {
    "normal": true,
    "tris": 42518,
-   "texels_per_m": 107,
-   "fill": 0.63,
-   "size": 1024
+   "texels_per_m": 223,
+   "fill": 0.68,
+   "size": 2048
   },
   "props": {
    "normal": true,
    "tris": 54699,
-   "texels_per_m": 122,
-   "fill": 0.65,
-   "size": 1024
+   "texels_per_m": 249,
+   "fill": 0.67,
+   "size": 2048
   },
   "right": {
    "normal": true,
    "tris": 52835,
-   "texels_per_m": 115,
-   "fill": 0.7,
-   "size": 1024
+   "texels_per_m": 235,
+   "fill": 0.73,
+   "size": 2048
   },
   "shell": {
    "normal": true,
    "tris": 1074,
-   "texels_per_m": 82,
-   "fill": 0.83,
-   "size": 2048
+   "texels_per_m": 166,
+   "fill": 0.85,
+   "size": 4096
   },
   "structure": {
    "normal": false,
    "tris": 74694,
-   "texels_per_m": 53,
-   "fill": 0.62,
-   "size": 1024
+   "texels_per_m": 115,
+   "fill": 0.72,
+   "size": 2048
   }
  },
  "light_range": 14.0,
@@ -422,7 +422,7 @@
     0.6724,
     0.6308
    ],
-   "power": 22.0
+   "power": 13.0
   },
   {
    "name": "printer_led",
@@ -506,7 +506,7 @@
     0.4342,
     0.1329
    ],
-   "power": 520.0
+   "power": 300.0
   },
   {
    "name": "pendant_up_0",
@@ -520,7 +520,7 @@
     0.4342,
     0.1329
    ],
-   "power": 30.0
+   "power": 8.0
   },
   {
    "name": "pendant_1",
@@ -534,7 +534,7 @@
     0.4342,
     0.1329
    ],
-   "power": 520.0
+   "power": 300.0
   },
   {
    "name": "pendant_up_1",
@@ -548,7 +548,7 @@
     0.4342,
     0.1329
    ],
-   "power": 30.0
+   "power": 8.0
   },
   {
    "name": "pendant_2",
@@ -576,7 +576,7 @@
     0.4342,
     0.1329
    ],
-   "power": 30.0
+   "power": 8.0
   },
   {
    "name": "pendant_3",
@@ -604,7 +604,21 @@
     0.4342,
     0.1329
    ],
-   "power": 30.0
+   "power": 8.0
+  },
+  {
+   "name": "books_key",
+   "position": [
+    -3.0,
+    2.7,
+    -0.9
+   ],
+   "color": [
+    1.0,
+    0.5149,
+    0.2346
+   ],
+   "power": 38.0
   },
   {
    "name": "sun",
@@ -615,10 +629,10 @@
    ],
    "color": [
     1.0,
-    0.8148,
-    0.5841
+    0.8714,
+    0.7157
    ],
-   "power": 30.0
+   "power": 40.0
   },
   {
    "name": "sky_0",
@@ -632,7 +646,7 @@
     0.7157,
     0.8879
    ],
-   "power": 20.4
+   "power": 13.3
   },
   {
    "name": "sky_1",
@@ -646,7 +660,7 @@
     0.7157,
     0.8879
    ],
-   "power": 20.4
+   "power": 13.3
   },
   {
    "name": "sky_2",
@@ -660,7 +674,7 @@
     0.7157,
     0.8879
    ],
-   "power": 5.1
+   "power": 4.1
   },
   {
    "name": "sky_3",
@@ -674,7 +688,7 @@
     0.7157,
     0.8879
    ],
-   "power": 20.4
+   "power": 13.3
   },
   {
    "name": "sky_4",
@@ -688,7 +702,7 @@
     0.7157,
     0.8879
    ],
-   "power": 5.1
+   "power": 4.1
   },
   {
    "name": "sky_5",
@@ -702,7 +716,7 @@
     0.7157,
     0.8879
    ],
-   "power": 5.1
+   "power": 4.1
   },
   {
    "name": "sky_6",
@@ -716,7 +730,7 @@
     0.7157,
     0.8879
    ],
-   "power": 5.1
+   "power": 4.1
   },
   {
    "name": "sky_7",
@@ -730,7 +744,7 @@
     0.7157,
     0.8879
    ],
-   "power": 20.4
+   "power": 13.3
   },
   {
    "name": "sky_8",
@@ -744,7 +758,7 @@
     0.7157,
     0.8879
    ],
-   "power": 5.1
+   "power": 4.1
   },
   {
    "name": "sky_9",
@@ -758,7 +772,7 @@
     0.7157,
     0.8879
    ],
-   "power": 20.4
+   "power": 13.3
   },
   {
    "name": "sky_window",
@@ -772,7 +786,7 @@
     0.7157,
     0.8879
    ],
-   "power": 14.0
+   "power": 7.0
   }
  ]
 }

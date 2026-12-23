@@ -481,6 +481,14 @@ def main():
     log(f"{len(meshes)} meshes in {len(groups)} atlases, {len(emitters)} emitters, "
         f"{before:,} -> {kit.tris(meshes):,} triangles")
 
+    # Outer wall faces were culled above, so sun could now slip in along the wall foot. Block it from outside;
+    # these exist only for the bake and are not exported.
+    import plan
+    hw, front, depth = plan.ROOM["width"] / 2, plan.ROOM["front"], plan.ROOM["depth"]
+    for sx in (-1, 1):
+        kit.box("sun_blocker", (0.2, depth + front, plan.ROOM["eave"] + 0.1), loc=(sx * (hw + 0.12), (depth - front) / 2, -0.2), material="concrete")
+    kit.box("sun_blocker", (2 * hw + 1, depth + front + 1, 0.1), loc=(0, (depth - front) / 2, -0.4), material="concrete")
+
     report = {}
     joined = []
     for g, objs in sorted(groups.items()):
