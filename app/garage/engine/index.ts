@@ -233,22 +233,36 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // The opening move: a slow step forward into the room.
   let intro = options.startAt ? 0 : 1;
 
-  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: 4 });
+  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: lean ? 2 : 4 });
 
+  let paused = false;
+  // With nothing moving but dust, 30 frames a second look the same and leave the machine cool and quiet.
+  let stirredAt = 0, drawnAt = 0, resting = false;
+  const stir = () => { stirredAt = performance.now(); };
   // Sharpness gives way before smoothness: a machine that cannot keep up drops resolution a step at a time.
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   let slowTime = 0, slowFrames = 0;
+  let before: { ratio: number; frame: number } | null = null, steady = false;
   const keepUp = (raw: number) => {
-    if (raw > 0.25) return; // a stall or a hidden tab says nothing about the GPU
+    if (steady || raw > 0.25) return; // a stall or a hidden tab says nothing about the GPU
     slowTime += raw;
     if (++slowFrames < 45) return;
-    if (slowTime / slowFrames > 1 / 50 && ratio > 1) {
-      ratio = Math.max(1, ratio - 0.25);
-      resize();
-    }
+    const average = slowTime / slowFrames;
     slowTime = slowFrames = 0;
+    if (before && average > before.frame * 0.9) {
+      // Fewer pixels did not help, so pixels are not the problem (a browser saving power, say). Put them back.
+      ratio = before.ratio;
+      steady = true;
+      resize();
+    } else if (average > 1 / 50 && ratio > 0.75) {
+      before = { ratio, frame: average };
+      ratio = Math.max(0.75, ratio - (average > 1 / 30 ? 0.5 : 0.25));
+      resize();
+    } else before = null;
   };
   const resize = () => {
+    if (paused) return;
+    stir();
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     renderer.setPixelRatio(ratio);
@@ -264,7 +278,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const hitPoint = new THREE.Vector3();
-  let hovered: SectionId | null = null;
+  let hovered: SectionId | null = null, labelled = false;
   const pick = () => {
     if (!pointer.inside) return null;
     ray.setFromCamera(ndc.set(pointer.x, pointer.y), camera);
@@ -278,6 +292,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     return best;
   };
   const onMove = (e: PointerEvent) => {
+    stir();
     const r = canvas.getBoundingClientRect();
     pointer.px = e.clientX - r.left;
     pointer.py = e.clientY - r.top;
@@ -327,10 +342,14 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   function tick(now: number) {
     if (disposed) return;
     frame = requestAnimationFrame(tick);
+    const rest = running && !hovered && now - stirredAt > 3000;
+    if (rest && now - drawnAt < 30) return;
     timer.update(now);
     if (!running) return;
+    drawnAt = now;
     const dt = Math.min(timer.getDelta(), 0.05);
-    keepUp(timer.getDelta());
+    if (!rest && !resting) keepUp(timer.getDelta());
+    resting = rest;
 
     wantPos.set(...view.position);
     wantLook.set(...view.target);
@@ -353,6 +372,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     }
     if (intro > 0) {
       intro = Math.max(0, intro - dt / 4.2);
+      stir();
       const back = intro * intro * (3 - 2 * intro);
       wantPos.z += back * 1.7;
       wantPos.y += back * 0.25;
@@ -407,12 +427,12 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       const spot = spots.find((sp) => sp.id === hovered)!;
       project.copy(spot.center).setY(spot.box.max.y).project(camera);
       callbacks.onHover?.(hovered, ((project.x + 1) / 2) * width, ((1 - project.y) / 2) * height);
-    } else callbacks.onHover?.(null, 0, 0);
+    } else if (labelled) callbacks.onHover?.(null, 0, 0);
+    labelled = !!hovered;
 
     picture.render(time);
   }
 
-  let paused = false;
   const onVisibility = () => { running = !document.hidden && !paused; };
   // The graphics driver can take the context away (sleep, memory pressure). Say so instead of going black.
   const onLost = (e: Event) => {
@@ -446,6 +466,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     focus(id) {
       focus = id;
       view = viewFor(id);
+      stir();
       intro = 0;
       drag.wantYaw = drag.wantPitch = 0;
     },
@@ -455,10 +476,13 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       pointer.inside = false;
       drag.active = false;
       canvas.style.cursor = "";
+      // The screen-sized buffers are the largest thing in memory, and quick to make again.
+      picture.setSize(1, 1);
     },
     resume(id) {
       paused = false;
       onVisibility();
+      stir();
       focus = id;
       view = viewFor(id);
       // Cut straight to the view, then play the step forward again.

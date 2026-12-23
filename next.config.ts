@@ -10,6 +10,17 @@ const nextConfig: NextConfig = {
       { source: "/about", destination: "/", permanent: true },
     ];
   },
+  async headers() {
+    return [
+      // The garage asks for its files by bake (?v=...), so browsers can keep them for good.
+      {
+        source: "/garage/:file*",
+        has: [{ type: "query", key: "v" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      { source: "/garage/basis/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+    ];
+  },
   images: {
     remotePatterns: [
       {

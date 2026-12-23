@@ -57,10 +57,11 @@ export default function GarageExperience({ posts, videos }: Props) {
   const content = useMemo(
     () => ({
       // Straight from the video host (it allows cross-origin use), with the site's image optimiser as a fallback.
-      screens: videos.map((v) => ({
-        url: v.thumbnail,
-        fallback: `/_next/image?url=${encodeURIComponent(v.thumbnail)}&w=640&q=75`,
-      })),
+      // The 480-wide size is plenty for a small tube, and is already letterboxed to 4:3.
+      screens: videos.map((v) => {
+        const url = v.thumbnail.replace("maxresdefault", "hqdefault");
+        return { url, fallback: `/_next/image?url=${encodeURIComponent(url)}&w=640&q=75` };
+      }),
     }),
     [videos],
   );
