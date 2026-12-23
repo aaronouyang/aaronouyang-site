@@ -20,9 +20,12 @@ for (const file of readdirSync(src).filter((f) => f.endsWith(".png"))) {
   const out = join(dst, "tex", file.replace(/\.png$/, ".webp"));
   const image = sharp(join(src, file));
   const { width } = await image.metadata();
-  await image.clone().webp({ quality, effort: 5, smartSubsample: kind !== "light" }).toFile(out);
+  // Lossy blocks in a relief map appear as little squares in anything shiny, so the glossy surfaces get near-lossless.
+  const glossy = /^(floor|shell)_normal/.test(file);
+  const relief = { nearLossless: true, quality: file.startsWith("floor") ? 60 : 20, effort: 6 };
+  await image.clone().webp(glossy ? relief : { quality, effort: 5, smartSubsample: kind !== "light" }).toFile(out);
   // Half-size copies for phones and low-memory machines.
-  await image.clone().resize(Math.round(width / 2)).webp({ quality, effort: 5 }).toFile(join(dst, "tex", "half", file.replace(/\.png$/, ".webp")));
+  await image.clone().resize(Math.round(width / 2)).webp(glossy ? relief : { quality, effort: 5 }).toFile(join(dst, "tex", "half", file.replace(/\.png$/, ".webp")));
   bytes += statSync(out).size;
 }
 execFileSync("npx", ["--yes", "@gltf-transform/cli@4.5.1", "meshopt", join(src, "garage.glb"), join(dst, "garage.glb")], { stdio: "ignore" });

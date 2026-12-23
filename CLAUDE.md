@@ -41,3 +41,5 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Join objects only after applying their transforms, or object-space textures shift with whichever object the others are joined to.
 - Each object gets a square in the atlas, so split long walls and floors into roughly square pieces or most of the texture is wasted.
 - Foggy picture? Turn the haze off first. If it is still foggy it is bloom from the glass (`pane_sun` strength), not haze.
+- A bright line along an edge is usually texture bleed, not light getting in: a lit neighbour in the atlas sits closer than the bake margin. Zoom in with a narrow camera and switch off light, reflections, wall and floor one at a time before changing the scene.
+- Little squares in shiny surfaces are WebP blocks in the normal map. Floor and wall normals are packed near-lossless for this reason.

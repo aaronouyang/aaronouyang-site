@@ -75,85 +75,85 @@
   "car": {
    "normal": true,
    "tris": 22777,
-   "texels_per_m": 238,
-   "fill": 0.55,
+   "texels_per_m": 234,
+   "fill": 0.53,
    "size": 2048
   },
   "floor": {
    "normal": true,
-   "tris": 1038,
-   "texels_per_m": 174,
-   "fill": 0.72,
+   "tris": 972,
+   "texels_per_m": 238,
+   "fill": 0.68,
    "size": 4096
   },
   "hero_3d": {
    "normal": false,
    "tris": 4274,
-   "texels_per_m": 788,
-   "fill": 0.62,
+   "texels_per_m": 756,
+   "fill": 0.57,
    "size": 1024
   },
   "hero_contact": {
    "normal": false,
    "tris": 28977,
-   "texels_per_m": 841,
-   "fill": 0.73,
+   "texels_per_m": 808,
+   "fill": 0.67,
    "size": 2048
   },
   "hero_projects": {
    "normal": false,
    "tris": 4486,
-   "texels_per_m": 1508,
-   "fill": 0.77,
+   "texels_per_m": 1478,
+   "fill": 0.74,
    "size": 2048
   },
   "hero_videos": {
    "normal": false,
    "tris": 8716,
-   "texels_per_m": 410,
-   "fill": 0.75,
+   "texels_per_m": 394,
+   "fill": 0.7,
    "size": 1024
   },
   "hero_writing": {
    "normal": false,
    "tris": 15775,
-   "texels_per_m": 582,
-   "fill": 0.69,
+   "texels_per_m": 535,
+   "fill": 0.58,
    "size": 1024
   },
   "left": {
    "normal": true,
    "tris": 42518,
-   "texels_per_m": 223,
-   "fill": 0.68,
+   "texels_per_m": 203,
+   "fill": 0.57,
    "size": 2048
   },
   "props": {
    "normal": true,
    "tris": 54699,
-   "texels_per_m": 249,
-   "fill": 0.67,
+   "texels_per_m": 239,
+   "fill": 0.62,
    "size": 2048
   },
   "right": {
    "normal": true,
    "tris": 52835,
-   "texels_per_m": 235,
-   "fill": 0.73,
+   "texels_per_m": 222,
+   "fill": 0.65,
    "size": 2048
   },
   "shell": {
    "normal": true,
    "tris": 1074,
-   "texels_per_m": 166,
-   "fill": 0.85,
+   "texels_per_m": 159,
+   "fill": 0.78,
    "size": 4096
   },
   "structure": {
    "normal": false,
-   "tris": 74694,
-   "texels_per_m": 115,
-   "fill": 0.72,
+   "tris": 60294,
+   "texels_per_m": 101,
+   "fill": 0.54,
    "size": 2048
   }
  },
@@ -495,118 +495,6 @@
    "power": 15.0
   },
   {
-   "name": "pendant_0",
-   "position": [
-    -2.1,
-    3.3,
-    -2.4
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 300.0
-  },
-  {
-   "name": "pendant_up_0",
-   "position": [
-    -2.1,
-    3.8,
-    -2.4
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 8.0
-  },
-  {
-   "name": "pendant_1",
-   "position": [
-    2.1,
-    3.3,
-    -4.8
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 300.0
-  },
-  {
-   "name": "pendant_up_1",
-   "position": [
-    2.1,
-    3.8,
-    -4.8
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 8.0
-  },
-  {
-   "name": "pendant_2",
-   "position": [
-    -2.1,
-    3.3,
-    -7.2
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 520.0
-  },
-  {
-   "name": "pendant_up_2",
-   "position": [
-    -2.1,
-    3.8,
-    -7.2
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 8.0
-  },
-  {
-   "name": "pendant_3",
-   "position": [
-    2.1,
-    3.3,
-    -9.6
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 520.0
-  },
-  {
-   "name": "pendant_up_3",
-   "position": [
-    2.1,
-    3.8,
-    -9.6
-   ],
-   "color": [
-    1.0,
-    0.4342,
-    0.1329
-   ],
-   "power": 8.0
-  },
-  {
    "name": "books_key",
    "position": [
     -3.0,
@@ -615,10 +503,10 @@
    ],
    "color": [
     1.0,
-    0.5149,
-    0.2346
+    0.8714,
+    0.7157
    ],
-   "power": 38.0
+   "power": 26.0
   },
   {
    "name": "sun",
@@ -646,7 +534,7 @@
     0.7157,
     0.8879
    ],
-   "power": 13.3
+   "power": 18.4
   },
   {
    "name": "sky_1",
@@ -660,7 +548,7 @@
     0.7157,
     0.8879
    ],
-   "power": 13.3
+   "power": 18.4
   },
   {
    "name": "sky_2",
@@ -674,7 +562,7 @@
     0.7157,
     0.8879
    ],
-   "power": 4.1
+   "power": 7.1
   },
   {
    "name": "sky_3",
@@ -688,7 +576,7 @@
     0.7157,
     0.8879
    ],
-   "power": 13.3
+   "power": 18.4
   },
   {
    "name": "sky_4",
@@ -702,7 +590,7 @@
     0.7157,
     0.8879
    ],
-   "power": 4.1
+   "power": 7.1
   },
   {
    "name": "sky_5",
@@ -716,7 +604,7 @@
     0.7157,
     0.8879
    ],
-   "power": 4.1
+   "power": 7.1
   },
   {
    "name": "sky_6",
@@ -730,7 +618,7 @@
     0.7157,
     0.8879
    ],
-   "power": 4.1
+   "power": 7.1
   },
   {
    "name": "sky_7",
@@ -744,7 +632,7 @@
     0.7157,
     0.8879
    ],
-   "power": 13.3
+   "power": 18.4
   },
   {
    "name": "sky_8",
@@ -758,7 +646,7 @@
     0.7157,
     0.8879
    ],
-   "power": 4.1
+   "power": 7.1
   },
   {
    "name": "sky_9",
@@ -772,7 +660,7 @@
     0.7157,
     0.8879
    ],
-   "power": 13.3
+   "power": 18.4
   },
   {
    "name": "sky_window",
