@@ -105,7 +105,7 @@ SPEC = dict(
     roll=dict(x=-4.385, y=3.17, r=0.034, r_in=0.012, length=0.62),
     tape_top=(-3.70, 2.64, 115),     # x, y, rz
     pens=(-3.82, 3.87, 0),
-    rule=dict(x=-3.79, y=2.98, rz=110, size=(0.30, 0.025, 0.0012)),   # steel rule across the sheet corner
+    rule=dict(x=-3.75, y=3.25, rz=94, size=(0.30, 0.025, 0.0012)),   # steel rule along the foot of the sheet, clear of the drawing
     weight=dict(x=-4.24, y=2.90, rz=12, size=(0.05, 0.035, 0.028)),  # steel block holding the far corner
     pen_cup=(-4.34, 3.63, 20),
     lamp=dict(x=-4.12, y=3.86, rz=-130.0, base_r=0.075, base_h=0.022, base_off=-0.02),

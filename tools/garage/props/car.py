@@ -70,13 +70,13 @@ SPEC = {
     # Sheet, cut to reach `hem_z` above the floor all round plus `ease` of slack; ends rounded in plan. The
     # elastic then lifts the hem by about 0.12, to the sills. `shift` cancels the slide back off the windshield.
     "cloth": dict(
-        quad=0.035, hem_z=0.17, ease=0.03, shift=-0.155, corner=0.9, corner_width=0.80, drop=0.05, frames=150, elastic=(60, 120),
-        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=1.0,
+        quad=0.035, hem_z=0.20, ease=0.03, shift=-0.14, corner=0.9, corner_width=0.80, drop=0.05, frames=150, elastic=(60, 120),
+        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=2.0,
         damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=8.0,
         self_collision=True, self_distance=0.008, self_friction=5.0,
-        hem_rows=4, hem_shrink=0.22,
+        hem_rows=4, hem_shrink=0.15,
     ),
-    "cover_post": dict(subdivide=1, tris=40000, smooth=0.15),
+    "cover_post": dict(subdivide=1, tris=40000, smooth=0.3, smooth_steps=2),
     "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
                  hem_dark="#8f8a80", dust=0.45,
                  tyre="#141414", rim="#b9bcc0", rim_back="#1b1c1e", under="#0c0c0c", paint="#e9eae6"),
@@ -374,7 +374,7 @@ def simulate():
     col.objects.link(ob)
     if p["smooth"]:
         sm = ob.modifiers.new("smooth", "SMOOTH")
-        sm.factor, sm.iterations = p["smooth"], 1
+        sm.factor, sm.iterations = p["smooth"], p["smooth_steps"]
     if p["subdivide"]:
         sub = ob.modifiers.new("sub", "SUBSURF")
         sub.levels = sub.render_levels = p["subdivide"]
@@ -616,13 +616,23 @@ def rim_parts():
     hub = [(0.062, face - 0.06), (0.058, face - 0.03), (0.03, face - 0.022), (0.0, face - 0.022)]
     parts = [_revolve("car_rim", lip, 40, mat), _revolve("car_rim_dish", dish, 40, dark),
              _revolve("car_rim_hub", hub, 24, mat)]
+    # Cap, five bolts and the brake disc in the gloom behind.
+    parts.append(kit.cyl("car_cap", 0.035, 0.012, loc=(face - 0.020, 0, 0), rot=(0, R(90), 0), segments=24, anchor="center"))
+    parts.append(kit.cyl("car_disc", 0.172, 0.02, loc=(face - 0.072, 0, 0), rot=(0, R(90), 0), segments=40, anchor="center"))
+    for i in range(5):
+        a = math.tau * (i + 0.5) / 5
+        parts.append(kit.cyl("car_bolt", 0.009, 0.016, loc=(face - 0.018, 0.048 * math.sin(a), 0.048 * math.cos(a)),
+                             rot=(0, R(90), 0), segments=10, anchor="center"))
+    for part, m in zip(parts[3:], [dark, kit.flat("car_disc", "#5a5c5e", rough=0.45, metal=0.8)] + [dark] * 5):
+        part.data.materials.clear()
+        part.data.materials.append(m)
     # Five pairs of slim spokes: close at the hub, opening slightly toward the lip.
     for i in range(10):
         a, k = math.tau * (i // 2) / 5, 1 if i % 2 else -1
-        sp = kit.box("car_spoke", (0.028, 0.024, rr - 0.06), material="trim", anchor="bottom", bevel=0.004)
+        sp = kit.box("car_spoke", (0.028, 0.031, rr - 0.06), material="trim", anchor="bottom", bevel=0.004)
         sp.data.materials[0] = mat
         sp.matrix_world = (Matrix.Translation((face - 0.03, 0, 0)) @ Matrix.Rotation(a, 4, "X")
-                           @ Matrix.Translation((0, k * 0.020, 0.045)) @ Matrix.Rotation(R(-4.5 * k), 4, "X"))
+                           @ Matrix.Translation((0, k * 0.022, 0.045)) @ Matrix.Rotation(R(-5 * k), 4, "X"))
         parts.append(sp)
     return parts
 
