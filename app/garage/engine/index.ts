@@ -51,6 +51,10 @@ const boxedReflections = THREE.ShaderChunk.envmap_physical_pars_fragment.replace
   "reflectVec = garageBox( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ) );",
 );
 
+// Where only part of a pixel is covered, read the atlas from the covered part. Otherwise thin triangles read
+// past their own edge, land on a neighbour in the atlas and show as white specks.
+const insideEdges = (chunk: string) => chunk.replace(/varying vec2/g, "centroid varying vec2");
+
 /**
  * Baked surfaces already carry all their diffuse light, so the environment map is used for
  * reflections only, and those are projected onto the room's walls so they land where they should.
@@ -62,6 +66,7 @@ function bakedSurface(material: THREE.MeshStandardMaterial, room: Manifest["room
     shader.uniforms.garageProbe = { value: new THREE.Vector3(...room.probe) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vGaragePos;")
+      .replace("#include <uv_pars_vertex>", insideEdges(THREE.ShaderChunk.uv_pars_vertex))
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvGaragePos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -77,6 +82,7 @@ function bakedSurface(material: THREE.MeshStandardMaterial, room: Manifest["room
           return normalize( vGaragePos + d * t - garageProbe );
         }`,
       )
+      .replace("#include <uv_pars_fragment>", insideEdges(THREE.ShaderChunk.uv_pars_fragment))
       .replace("#include <envmap_physical_pars_fragment>", boxedReflections)
       .replace("#include <lights_fragment_maps>", bakedLight)
       // Roughness and metal share one texture, red and green, read once.

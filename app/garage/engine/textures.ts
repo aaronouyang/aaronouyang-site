@@ -93,6 +93,12 @@ export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version
     async light(group: string) {
       const t = await persist(() => pictureTexture(url(`${group}_light`, "webp"), { scale: lean ? 0.5 : 1 }));
       t.colorSpace = THREE.SRGBColorSpace;
+      if (group === "car") {
+        // Cloth has hair-thin triangles in its creases, where the card would pick the smallest copy: the
+        // average of the whole cover, which shows as white specks in the dark. Light is smooth enough without.
+        t.generateMipmaps = false;
+        t.minFilter = THREE.LinearFilter;
+      }
       return finish(t);
     },
     /** Two numbers per texel: roughness and metal, or the lean of the surface. */
