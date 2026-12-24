@@ -55,8 +55,8 @@ PROPS = [
     # --- car bay
     ("covered_car", 1.55, 6.3, 0.0, 22, {"group": "car", "hotspot": "about", "unless": "car"}),
     ("old_tyre", -0.75, 6.75, 0.0, 0, {"rx": 90}),
-    ("old_tyre", -0.72, 6.78, 0.165, 40, {"rx": 90}),
-    ("old_tyre", -1.25, 6.35, 0.0, 15, {"rx": 78}),
+    ("old_tyre", -0.72, 6.78, 0.247, 40, {"rx": 90}),
+    ("old_tyre", -1.42, 6.42, 0.0, 15, {"rx": 90}),
     ("rusted_wheel_rim_01", -1.45, 7.3, 0.0, 70, {"rx": 90}),
     ("WetFloorSign_01", 3.2, 2.1, 0.0, -20, {}),
     # --- right wall

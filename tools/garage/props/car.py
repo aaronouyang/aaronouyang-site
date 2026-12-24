@@ -1,6 +1,7 @@
-"""The covered car: a 2006 BMW Z4 M Roadster (E85) in winter storage, top down, under a pale fabric dust cover.
+"""The covered car: a 2006 BMW Z4 M Roadster (E85) in winter storage, roof up, under a pale fabric dust cover.
 
-Only what shapes the cover is built, plus plain tyres and a dark body for the gaps under the hem.
+Only the cover is built. The car is a rough shape for the cloth to fall on, thrown away afterwards: the cover
+meets the floor all the way round, so nothing under it can be seen.
 Sizes are measured from the maker's dimension drawing (4113 x 1781 mm, wheelbase 2497).
 
 The cover is a real cloth simulation: a sheet cut to the car's own girth, dropped onto a code-built collision
@@ -62,24 +63,31 @@ SPEC = {
     # Windshield, a curved sheet: at its middle and at its corners, base and header (y, z), and half widths.
     "screen": dict(base_mid=(-0.50, 0.90), base_side=(-0.20, 0.86), top_mid=(0.195, 1.28), top_side=(0.235, 1.215),
                    half_base=0.72, half_top=0.60, thick=0.045),
-    # The two roll hoops behind the seats.
-    "hoops": dict(x=0.367, y=0.99, base_z=0.86, top_z=1.212, width=0.20, depth=0.07),
+    # Soft top, windshield header to rear deck: (y, base half width, top half width, top z).
+    "roof": dict(
+        base_z=0.84,
+        stations=[
+            (0.17, 0.72, 0.60, 1.265), (0.32, 0.725, 0.605, 1.295), (0.50, 0.73, 0.605, 1.31), (0.70, 0.73, 0.60, 1.315),
+            (0.90, 0.73, 0.595, 1.30), (1.10, 0.72, 0.585, 1.24), (1.27, 0.70, 0.57, 1.13), (1.43, 0.67, 0.55, 0.98),
+            (1.50, 0.64, 0.53, 0.91),
+        ],
+        subsurf=2,
+    ),
     "mirror": dict(x=0.875, y=0.047, z=0.945, r=0.08, scale=(1.05, 0.75, 0.75)),
-    "wheel": dict(axle_f=-1.213, axle_r=1.284, track=1.50, radius=0.326, width=0.235, rim_r=0.2286, squash=0.008,
-                  segments=56),
-    # Sheet, cut to reach `hem_z` above the floor all round (below zero, it trails) plus `ease` of slack; ends
-    # rounded in plan. The elastic lifts it a little. High friction stops it sliding off to one side.
+    "wheel": dict(axle_f=-1.213, axle_r=1.284, track=1.50, radius=0.326, width=0.235),
+    # Sheet, cut to reach `hem_z` above the floor all round (below zero, so it trails and the spare is trimmed)
+    # plus `ease` of slack; ends rounded in plan. High friction stops it sliding off to one side.
     "cloth": dict(
-        quad=0.035, hem_z=-0.08, ease=0.03, shift=0.0, corner=0.9, corner_width=0.72, drop=0.05, frames=150, elastic=(60, 120),
-        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=2.0,
+        quad=0.035, hem_z=-0.12, ease=0.03, shift=-0.05, corner=0.9, corner_width=0.72, drop=0.05, frames=150,
+        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=3.0,
         damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=40,
         self_collision=True, self_distance=0.008, self_friction=5.0,
-        hem_rows=4, hem_shrink=0.08,
     ),
+    # After settling, everything below `ease_z` is stretched so the hem reaches the floor (a hair below, to seal it).
+    "to_floor": dict(ease_z=0.60, trim_z=0.03, sink=0.004, spread=0.12),
     "cover_post": dict(subdivide=1, tris=40000, smooth=0.3, smooth_steps=2),
     "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
-                 hem_dark="#8f8a80", dust=0.45,
-                 tyre="#141414", under="#0c0c0c"),
+                 hem_dark="#8f8a80", dust=0.45),
 }
 
 BUILT = os.path.join(kit.CACHE, "built")
@@ -172,20 +180,19 @@ def screen_shell(col=None, n=12, m=6):
     return _subdivide(_mesh_obj("car_screen", bm, col), 1)
 
 
-def hoops(col=None):
-    h = SPEC["hoops"]
-    out = []
-    for side in (-1, 1):
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1.0)
-        bmesh.ops.scale(bm, vec=(h["width"], h["depth"], h["top_z"] - h["base_z"]), verts=bm.verts)
-        bmesh.ops.translate(bm, vec=(side * h["x"], h["y"], (h["top_z"] + h["base_z"]) / 2), verts=bm.verts)
-        tops = [e for e in bm.edges if abs(e.verts[0].co.y - e.verts[1].co.y) > 0.01
-                and min(v.co.z for v in e.verts) > h["top_z"] - 0.01]
-        bmesh.ops.bevel(bm, geom=tops, offset=0.07, segments=5, affect="EDGES", profile=0.5)
-        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.02, segments=2, affect="EDGES", profile=0.5)
-        out.append(_mesh_obj("car_hoop", bm, col))
-    return out
+def _roof_section(y, wb, wt, top, zb):
+    half = [(0.0, zb), (wb, zb), (wb, zb + 0.4 * (top - zb)), (wt + 0.05, top - 0.09), (wt, top - 0.035),
+            (0.55 * wt, top - 0.008), (0.0, top)]
+    pts = half + [(-x, z) for x, z in reversed(half[1:-1])]
+    return [(x, y, z) for x, z in pts]
+
+
+def roof_shell(col=None):
+    c = SPEC["roof"]
+    bm = bmesh.new()
+    _loft(bm, [_roof_section(y, wb, wt, top, c["base_z"]) for y, wb, wt, top in c["stations"]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _subdivide(_mesh_obj("car_roof", bm, col), c["subsurf"])
 
 
 def mirrors(col=None):
@@ -202,8 +209,7 @@ def mirrors(col=None):
 
 def wheel_centres():
     w = SPEC["wheel"]
-    zc = w["radius"] - w["squash"]
-    return [(sx * w["track"] / 2, y, zc) for y in (w["axle_f"], w["axle_r"]) for sx in (-1, 1)]
+    return [(sx * w["track"] / 2, y, w["radius"]) for y in (w["axle_f"], w["axle_r"]) for sx in (-1, 1)]
 
 
 def wheel_colliders(col=None):
@@ -220,7 +226,7 @@ def wheel_colliders(col=None):
 
 
 def collision_body(col=None):
-    return [body_shell(col), screen_shell(col), *hoops(col), *mirrors(col), *wheel_colliders(col)]
+    return [body_shell(col), screen_shell(col), roof_shell(col), *mirrors(col), *wheel_colliders(col)]
 
 
 # --------------------------------------------------------------------------- cloth simulation
@@ -253,18 +259,10 @@ def _pattern(colliders):
 
     ys = [y for y in np.linspace(-2.2, 2.2, 221) if top(0, y) is not None]
     line = [(y, top(0, y)) for y in ys]
-    # Along the car only the cockpit is bridged, so walk the real outline but never dip below the span over it.
-    header = max((p for p in line if p[0] < 0.5), key=lambda p: p[1])
-    hoop = (SPEC["hoops"]["y"], SPEC["hoops"]["top_z"])
-    span = lambda y: header[1] + (hoop[1] - header[1]) * (y - header[0]) / (hoop[0] - header[0])
-    line = [(y, max(z, span(y)) if header[0] < y < hoop[0] else z) for y, z in line]
     along = [line[0][1] - c["hem_z"]]
     for a, b in zip(line, line[1:]):
         along.append(along[-1] + math.dist(a, b))
     girth = np.array([drop(y) for y in ys])
-    open_ = (np.array(ys) > header[0]) & (np.array(ys) < hoop[0])
-    girth[open_] = np.maximum(girth[open_], np.interp(np.array(ys)[open_], (header[0], hoop[0]),
-                                                      (drop(header[0]), drop(hoop[0]))))
     return np.array(ys), np.array(along), girth, line[-1][1] - c["hem_z"]
 
 
@@ -300,14 +298,6 @@ def _sheet(col, colliders):
             for loop in f.loops:
                 loop[uv].uv = (loop.vert.co.x + widest, loop.vert.co.y - offset)  # metres
     ob = _mesh_obj("car_cover_sim", bm, col)
-    # Hem band: the outer rows, for the optional elastic pull-in.
-    vg = ob.vertex_groups.new(name="hem")
-    rows = c["hem_rows"]
-    for j in range(ny + 1):
-        for i in range(nx + 1):
-            d = min(i, j, nx - i, ny - j)
-            if d < rows:
-                vg.add([j * (nx + 1) + i], 1.0 - d / rows, "REPLACE")
     return ob
 
 
@@ -330,7 +320,7 @@ def simulate():
         ob.collision.thickness_outer = 0.01
         ob.collision.damping = 0.6
 
-    sheet = _sheet(col, colliders[:4])
+    sheet = _sheet(col, colliders[:3])
     mod = sheet.modifiers.new("cloth", "CLOTH")
     s = mod.settings
     s.quality = c["quality"]
@@ -342,13 +332,6 @@ def simulate():
     s.bending_stiffness = c["bending"]
     s.tension_damping = s.compression_damping = s.shear_damping = c["damping"]
     s.bending_damping = c["bending_damping"]
-    if c["hem_shrink"]:
-        s.vertex_group_shrink = "hem"
-        s.shrink_min = 0.0
-        # The elastic only draws in once the sheet has settled, or it hauls itself off the car.
-        for frame, v in ((1, 0.0), (c["elastic"][0], 0.0), (c["elastic"][1], c["hem_shrink"])):
-            s.shrink_max = v
-            s.keyframe_insert("shrink_max", frame=frame)
     cs = mod.collision_settings
     cs.collision_quality = c["collision_quality"]
     cs.distance_min = c["distance"]
@@ -404,6 +387,48 @@ def simulate():
     return verts.reshape(-1, 3), tris.reshape(-1, 3), uvs.reshape(-1, 3, 2)
 
 
+def _border(t):
+    """Points on the open edge of a triangle mesh."""
+    e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    uniq, count = np.unique(e, axis=0, return_counts=True)
+    return np.unique(uniq[count == 1])
+
+
+def _largest_piece(t, n):
+    root = np.arange(n)
+    while True:  # every point takes the lowest label among its neighbours until nothing changes
+        low = root[t].min(axis=1)
+        new = root.copy()
+        for k in range(3):
+            np.minimum.at(new, t[:, k], low)
+        if (new == root).all():
+            break
+        root = new
+    labels, count = np.unique(root[t[:, 0]], return_counts=True)
+    return root[t[:, 0]] == labels[count.argmax()]
+
+
+def to_floor(v, t, uv):
+    """Stretch the lowest part of the settled cover so it meets the floor everywhere, and trim what lies flat on it."""
+    c = SPEC["to_floor"]
+    hem = v[_border(t)]
+    out = v.copy()
+    for i in np.where(v[:, 2] < c["ease_z"])[0]:
+        # Height of the hem nearby, weighted so neighbouring points agree.
+        d = np.hypot(hem[:, 0] - v[i, 0], hem[:, 1] - v[i, 1])
+        w = np.exp(-((d - d.min()) / c["spread"]) ** 2)
+        h = float((hem[:, 2] * w).sum() / w.sum())
+        out[i, 2] = c["ease_z"] - (c["ease_z"] - v[i, 2]) * c["ease_z"] / max(c["ease_z"] - h, 0.05)
+    keep = out[t][:, :, 2].max(axis=1) > c["trim_z"]
+    t, uv = t[keep], uv[keep]
+    keep = _largest_piece(t, len(v))
+    t, uv = t[keep], uv[keep]
+    out[:, 2] = np.maximum(out[:, 2], c["sink"])
+    out[_border(t), 2] = -c["sink"]
+    used, t = np.unique(t, return_inverse=True)
+    return out[used], t.reshape(-1, 3), uv
+
+
 def cover_arrays(rebake=False):
     path = cache_path()
     if os.path.exists(path) and not rebake:
@@ -411,6 +436,7 @@ def cover_arrays(rebake=False):
         if str(d["key"]) == spec_hash():
             return d["verts"], d["tris"], d["uvs"]
     v, t, uv = simulate()
+    v, t, uv = to_floor(v, t, uv)
     os.makedirs(BUILT, exist_ok=True)
     np.savez_compressed(path, key=spec_hash(), verts=v, tris=t, uvs=uv)
     print(f"[car] cached cover -> {path}")
@@ -517,136 +543,7 @@ def cover_material():
     return m
 
 
-def tyre_material():
-    name = "car_tyre"
-    if name in bpy.data.materials:
-        return bpy.data.materials[name]
-    L = SPEC["look"]
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    m.diffuse_color = kit.srgb(L["tyre"])
-    n, link = m.node_tree.nodes, m.node_tree.links.new
-    bsdf = n["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = kit.srgb(L["tyre"])
-    bsdf.inputs["Roughness"].default_value = 0.88
-    # Tread blocks: angular bands around the axle (object X), only on the tread face.
-    coord = n.new("ShaderNodeTexCoord")
-    sep = n.new("ShaderNodeSeparateXYZ")
-    link(coord.outputs["Object"], sep.inputs[0])
-    ang = n.new("ShaderNodeMath")
-    ang.operation = "ARCTAN2"
-    link(sep.outputs["Z"], ang.inputs[0])
-    link(sep.outputs["Y"], ang.inputs[1])
-    # Stagger the blocks across the tread with the X coordinate.
-    stag = n.new("ShaderNodeMath")
-    stag.operation = "MULTIPLY_ADD"
-    stag.inputs[1].default_value = 34.0
-    link(sep.outputs["X"], stag.inputs[2])
-    link(ang.outputs[0], stag.inputs[0])
-    sq = n.new("ShaderNodeMath")
-    sq.operation = "SINE"
-    link(stag.outputs[0], sq.inputs[0])
-    step = n.new("ShaderNodeMapRange")
-    step.inputs["From Min"].default_value = -0.25
-    step.inputs["From Max"].default_value = 0.25
-    link(sq.outputs[0], step.inputs["Value"])
-    rad = n.new("ShaderNodeVectorMath")
-    rad.operation = "LENGTH"
-    comb = n.new("ShaderNodeCombineXYZ")
-    link(sep.outputs["Y"], comb.inputs["Y"])
-    link(sep.outputs["Z"], comb.inputs["Z"])
-    link(comb.outputs[0], rad.inputs[0])
-    on_tread = n.new("ShaderNodeMapRange")
-    on_tread.inputs["From Min"].default_value = SPEC["wheel"]["radius"] - 0.02
-    on_tread.inputs["From Max"].default_value = SPEC["wheel"]["radius"] - 0.012
-    link(rad.outputs["Value"], on_tread.inputs["Value"])
-    h = n.new("ShaderNodeMath")
-    h.operation = "MULTIPLY"
-    link(step.outputs["Result"], h.inputs[0])
-    link(on_tread.outputs["Result"], h.inputs[1])
-    bump = n.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.8
-    bump.inputs["Distance"].default_value = 0.006
-    link(h.outputs[0], bump.inputs["Height"])
-    link(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return m
-
-
 # --------------------------------------------------------------------------- visible parts
-
-def _revolve(name, profile, segments, material):
-    """Revolve [(r, x), ...] around the X axis (closed loop of profile points)."""
-    bm = bmesh.new()
-    rings = []
-    for k in range(segments):
-        a = math.tau * k / segments
-        rings.append([bm.verts.new((x, r * math.cos(a), r * math.sin(a))) for r, x in profile])
-    n = len(profile)
-    for k in range(segments):
-        a, b = rings[k], rings[(k + 1) % segments]
-        for i in range(n - 1):
-            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = _mesh_obj(name, bm)
-    ob.data.materials.append(material)
-    kit.lib.shade_smooth(ob.data, 50)
-    return ob
-
-
-def tyre_mesh():
-    w = SPEC["wheel"]
-    r, hw, rr = w["radius"], w["width"] / 2, w["rim_r"]
-    # Half profile from the bead out over the sidewall to the tread centre, with two circumferential grooves.
-    half = [(rr, hw - 0.012), (rr + 0.012, hw + 0.002), (rr + 0.05, hw + 0.008), (r - 0.045, hw + 0.006),
-            (r - 0.018, hw - 0.004), (r - 0.004, hw - 0.022), (r, hw - 0.04), (r, 0.062), (r - 0.012, 0.058),
-            (r - 0.012, 0.046), (r, 0.042), (r, 0.0)]
-    prof = half + [(rad, -x) for rad, x in reversed(half[:-1])]
-    return _revolve("car_tyre", prof, w["segments"], tyre_material())
-
-
-def wheels():
-    tyre = tyre_mesh()
-    out = []
-    for i, c in enumerate(wheel_centres()):
-        side = 1 if c[0] > 0 else -1
-        flip = Matrix.Identity(4) if side > 0 else Matrix.Rotation(R(180), 4, "Z")
-        ob = bpy.data.objects.new(f"car_tyre_{'fl fr rl rr'.split()[i]}", tyre.data)
-        ob.matrix_world = Matrix.Translation(c) @ flip
-        bpy.context.scene.collection.objects.link(ob)
-        out.append(ob)
-    bpy.context.view_layer.update()
-    # Flatten the contact patch: anything below the floor sits on it.
-    me = tyre.data
-    for v in me.vertices:
-        if v.co.z + c[2] < 0:
-            v.co.z = -c[2]
-    bpy.data.objects.remove(tyre)
-    return out
-
-
-def underbody():
-    """Stand-in for the real car under the cover: the body shell pulled in, arches cut out, all dark."""
-    ob = body_shell(levels=1)
-    ob.name = "car_underbody"
-    disp = ob.modifiers.new("in", "DISPLACE")
-    disp.strength = -0.03
-    disp.mid_level = 0.0
-    kit.lib.apply_modifiers(ob)
-    w = SPEC["wheel"]
-    for c in wheel_centres():
-        cut = kit.cyl("arch", w["radius"] + 0.05, w["width"] + 0.2, loc=c, rot=(0, R(90), 0), segments=24,
-                      anchor="center")
-        mod = ob.modifiers.new("arch", "BOOLEAN")
-        mod.operation = "DIFFERENCE"
-        mod.solver = "EXACT"
-        mod.object = cut
-        kit.lib.apply_modifiers(ob)
-        bpy.data.objects.remove(cut)
-    ob.data.materials.clear()
-    ob.data.materials.append(kit.flat("car_under", SPEC["look"]["under"], rough=0.9))
-    kit.lib.shade_smooth(ob.data, 40)
-    return ob
-
 
 def cover_object(v, t, uv):
     me = bpy.data.meshes.new("car_cover")
@@ -672,15 +569,12 @@ def build():
         for o in objs:
             o.data.materials.append(kit.flat("car_clay", "#9a9a96", rough=0.8))
             kit.lib.shade_smooth(o.data, 40)
-        objs += wheels()
     else:
         v, t, uv = cover_arrays(rebake=bool(kit.arg("rebake")))
         print(f"[car] cover {len(t)} tris, hem {hem_stats(v, t)}")
         lo, hi = v.min(axis=0), v.max(axis=0)
         print(f"[car] cover size x {hi[0] - lo[0]:.3f}  y {hi[1] - lo[1]:.3f}  z {lo[2]:.3f}..{hi[2]:.3f}")
         objs.append(cover_object(v, t, uv))
-        objs += wheels()
-        objs.append(underbody())
     m = place_matrix()
     for o in objs:
         o.matrix_world = m @ o.matrix_world
