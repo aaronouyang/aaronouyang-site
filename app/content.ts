@@ -29,6 +29,11 @@ export const bio: { heading: string; items: BioItem[] }[] = [
 
 export const projects = [
   {
+    title: "Whereish",
+    description: "A daily geography guessing game with a heatmap of other players' guesses.",
+    href: "https://whereish.xyz/",
+  },
+  {
     title: "MergeGlass",
     description:
       "A Git client for Mac that shows your branches and commits on an interactive graph. Preview a merge or rebase on a copy of your repo before applying it.",
@@ -55,11 +60,6 @@ export const projects = [
     description:
       "I use wallpapers that are mostly true black to save battery on my phone and I wanted to see exactly how black my wallpaper was.",
     href: "/oled",
-  },
-  {
-    title: "Whereish",
-    description: "A daily geography guessing game with a heatmap of other players' guesses.",
-    href: "https://whereish.xyz/",
   },
   {
     title: "3D Work",
