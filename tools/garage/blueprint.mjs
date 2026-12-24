@@ -1,10 +1,12 @@
 // Puts the blueprint on the bench together: the drawn car, the project table, and the dimensions.
 //   node tools/garage/blueprint.mjs
-// Works from ref/blueprint_drawing.png (the car, 7.76 mm to the pixel) and ref/blueprint_table.png (whose
-// table is used); both are 1248x832. Writes textures/blueprint.png.
+// Works from ref/blueprint_drawing.png (the car, 7.76 mm to the pixel) and the paper of ref/blueprint_table.png,
+// both 1248x832. The project list comes from app/content.ts: rerun this, then rebuild, when it changes.
+// Writes textures/blueprint.png.
 import sharp from "sharp";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { projects } from "../../app/content.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const drawing = join(here, "ref", "blueprint_drawing.png"), sheet = join(here, "ref", "blueprint_table.png");
@@ -41,11 +43,45 @@ const parts = [
   }),
   `<text x="89" y="722" style="text-anchor:start;font-size:13px;letter-spacing:1.6px">M ROADSTER  E85  2006</text>`,
 ];
+// The table: heading, one row per project (two lines when the name is long), empty rows to fill, title block.
+const table = { left: 940, rule: 983, right: 1221, top: 71, foot: 684, row: 38.5, tall: 57 };
+const text = (x, y, size, words, anchor = "start") => `<text x="${x}" y="${y}" style="text-anchor:${anchor};font-size:${size}px;letter-spacing:1px">${words}</text>`;
+const rule = (y, from = table.left) => line(from, y, table.right, y, 1.6);
+const wrap = (name) => {
+  const lines = [""];
+  for (const word of name.toUpperCase().split(" ")) {
+    if (lines.at(-1) && lines.at(-1).length + word.length > 20) lines.push(word);
+    else lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim();
+  }
+  return lines;
+};
+parts.push(text(1080, 58, 25, "PROJECTS", "middle"), rule(table.top));
+let y = table.top;
+projects.forEach(({ title }, i) => {
+  const lines = wrap(title);
+  parts.push(text(961, y + 26, 18.5, String(i + 1).padStart(2, "0"), "middle"), ...lines.map((l, k) => text(994, y + 26 + k * 21, 18.5, l)));
+  y += lines.length > 1 ? table.tall : table.row;
+  parts.push(rule(y));
+});
+if (y > table.foot) throw new Error("The project list no longer fits on the sheet");
+const empty = Math.floor((table.foot - y) / table.row), height = (table.foot - y) / Math.max(1, empty);
+for (let i = 1; i <= empty; i++) parts.push(rule(y + i * height));
+parts.push(line(table.rule, table.top, table.rule, table.foot, 1.6), rule(733), rule(769), line(1123, 733, 1123, 769, 1.6),
+  text(1077, 720, 32, "BAY 09", "middle"), text(953, 758, 19, "SHEET 1 OF 1"), text(953, 794, 19, "SCALE 1:10"));
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${1248 * UP}" height="${832 * UP}" viewBox="0 0 1248 832">
   <style>text{font-family:"DIN Alternate","Avenir Next",sans-serif;font-size:12px;letter-spacing:.8px;text-anchor:middle;fill:${INK};stroke:none}</style>
   <g stroke="${INK}" opacity=".88">${parts.join("")}</g></svg>`;
 
 const big = (file) => sharp(file).removeAlpha().resize(1248 * UP, 832 * UP, { kernel: "lanczos3" });
-const table = await big(sheet).toBuffer({ resolveWithObject: true }).then(({ data }) => sharp(data).extract({ left: TABLE_X * UP, top: 0, width: (1248 - TABLE_X) * UP, height: 832 * UP }).png().toBuffer());
-await big(drawing).composite([{ input: table, left: TABLE_X * UP, top: 0 }, { input: Buffer.from(svg) }]).png().toFile(out);
+const cut = (image, left, top, width, height) => image.png().toBuffer().then((b) => sharp(b).extract({ left: left * UP, top: top * UP, width: width * UP, height: height * UP }).png().toBuffer());
+const side_ = await cut(big(sheet), TABLE_X, 0, 1248 - TABLE_X, 832);
+// Bare paper inside the frame: borrowed from the empty strip along the foot of the drawing, mirrored to size.
+const strip = await cut(big(drawing), 330, 690, 278, 100);
+const bare = await sharp({ create: { width: 278 * UP, height: 800 * UP, channels: 3, background: "#1c4b7c" } })
+  .composite(await Promise.all([...Array(8)].map(async (_, i) => ({ input: i % 2 ? await sharp(strip).flip().toBuffer() : strip, left: 0, top: i * 100 * UP })))).png().toBuffer();
+await big(drawing).composite([
+  { input: side_, left: TABLE_X * UP, top: 0 },
+  { input: await sharp(bare).extract({ left: 0, top: 0, width: 278 * UP, height: 774 * UP }).toBuffer(), left: 942 * UP, top: 29 * UP },
+  { input: Buffer.from(svg) },
+]).png().toFile(out);
 console.log("saved", out);

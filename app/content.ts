@@ -57,6 +57,11 @@ export const projects = [
     href: "/oled",
   },
   {
+    title: "Whereish",
+    description: "A daily geography guessing game with a heatmap of other players' guesses.",
+    href: "https://whereish.xyz/",
+  },
+  {
     title: "3D Work",
     description:
       "Selected 3D work spanning commercial and personal projects. Full archive coming soon.",
@@ -68,6 +73,7 @@ export const footerLinks = [
   { href: "https://github.com/aaronouyang", label: "GitHub" },
   { href: "https://www.linkedin.com/in/aaronletianouyang", label: "LinkedIn" },
   { href: "https://www.youtube.com/@aaron_ouyang", label: "YouTube" },
+  { href: "https://x.com/aaronouyang_", label: "X" },
   { href: "/AaronOuyang_Resume.pdf", label: "Resume" },
   { href: "mailto:aaron.ouyang05@gmail.com", label: "Email" },
 ];

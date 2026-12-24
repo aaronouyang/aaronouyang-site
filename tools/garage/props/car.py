@@ -1,6 +1,6 @@
 """The covered car: a 2006 BMW Z4 M Roadster (E85) in winter storage, top down, under a pale fabric dust cover.
 
-Only what shapes the cover is built, plus what shows below its hem: the wheels and a strip of Alpine White.
+Only what shapes the cover is built, plus plain tyres and a dark body for the gaps under the hem.
 Sizes are measured from the maker's dimension drawing (4113 x 1781 mm, wheelbase 2497).
 
 The cover is a real cloth simulation: a sheet cut to the car's own girth, dropped onto a code-built collision
@@ -67,19 +67,19 @@ SPEC = {
     "mirror": dict(x=0.875, y=0.047, z=0.945, r=0.08, scale=(1.05, 0.75, 0.75)),
     "wheel": dict(axle_f=-1.213, axle_r=1.284, track=1.50, radius=0.326, width=0.235, rim_r=0.2286, squash=0.008,
                   segments=56),
-    # Sheet, cut to reach `hem_z` above the floor all round plus `ease` of slack; ends rounded in plan. The
-    # elastic then lifts the hem by about 0.12, to the sills. `shift` cancels the slide back off the windshield.
+    # Sheet, cut to reach `hem_z` above the floor all round (below zero, it trails) plus `ease` of slack; ends
+    # rounded in plan. The elastic lifts it a little. High friction stops it sliding off to one side.
     "cloth": dict(
-        quad=0.035, hem_z=0.20, ease=0.03, shift=-0.14, corner=0.9, corner_width=0.80, drop=0.05, frames=150, elastic=(60, 120),
+        quad=0.035, hem_z=-0.08, ease=0.03, shift=0.0, corner=0.9, corner_width=0.72, drop=0.05, frames=150, elastic=(60, 120),
         quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=2.0,
-        damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=8.0,
+        damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=40,
         self_collision=True, self_distance=0.008, self_friction=5.0,
-        hem_rows=4, hem_shrink=0.15,
+        hem_rows=4, hem_shrink=0.08,
     ),
     "cover_post": dict(subdivide=1, tris=40000, smooth=0.3, smooth_steps=2),
     "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
                  hem_dark="#8f8a80", dust=0.45,
-                 tyre="#141414", rim="#b9bcc0", rim_back="#1b1c1e", under="#0c0c0c", paint="#e9eae6"),
+                 tyre="#141414", under="#0c0c0c"),
 }
 
 BUILT = os.path.join(kit.CACHE, "built")
@@ -604,65 +604,29 @@ def tyre_mesh():
     return _revolve("car_tyre", prof, w["segments"], tyre_material())
 
 
-def rim_parts():
-    w = SPEC["wheel"]
-    rr, hw = w["rim_r"], w["width"] / 2
-    mat = kit.flat("car_rim", SPEC["look"]["rim"], rough=0.4, metal=0.85)
-    face = hw - 0.018
-    dark = kit.flat("car_rim_back", SPEC["look"]["rim_back"], rough=0.6, metal=0.4)
-    # Bright outer lip, a dark recessed dish behind the spokes, a bright hub.
-    lip = [(rr + 0.004, hw - 0.006), (rr - 0.006, face), (rr - 0.02, face - 0.01), (rr - 0.024, face - 0.05)]
-    dish = [(rr - 0.022, face - 0.045), (0.05, face - 0.075), (0.0, face - 0.075)]
-    hub = [(0.062, face - 0.06), (0.058, face - 0.03), (0.03, face - 0.022), (0.0, face - 0.022)]
-    parts = [_revolve("car_rim", lip, 40, mat), _revolve("car_rim_dish", dish, 40, dark),
-             _revolve("car_rim_hub", hub, 24, mat)]
-    # Cap, five bolts and the brake disc in the gloom behind.
-    parts.append(kit.cyl("car_cap", 0.035, 0.012, loc=(face - 0.020, 0, 0), rot=(0, R(90), 0), segments=24, anchor="center"))
-    parts.append(kit.cyl("car_disc", 0.172, 0.02, loc=(face - 0.072, 0, 0), rot=(0, R(90), 0), segments=40, anchor="center"))
-    for i in range(5):
-        a = math.tau * (i + 0.5) / 5
-        parts.append(kit.cyl("car_bolt", 0.009, 0.016, loc=(face - 0.018, 0.048 * math.sin(a), 0.048 * math.cos(a)),
-                             rot=(0, R(90), 0), segments=10, anchor="center"))
-    for part, m in zip(parts[3:], [dark, kit.flat("car_disc", "#5a5c5e", rough=0.45, metal=0.8)] + [dark] * 5):
-        part.data.materials.clear()
-        part.data.materials.append(m)
-    # Five pairs of slim spokes: close at the hub, opening slightly toward the lip.
-    for i in range(10):
-        a, k = math.tau * (i // 2) / 5, 1 if i % 2 else -1
-        sp = kit.box("car_spoke", (0.028, 0.031, rr - 0.06), material="trim", anchor="bottom", bevel=0.004)
-        sp.data.materials[0] = mat
-        sp.matrix_world = (Matrix.Translation((face - 0.03, 0, 0)) @ Matrix.Rotation(a, 4, "X")
-                           @ Matrix.Translation((0, k * 0.022, 0.045)) @ Matrix.Rotation(R(-5 * k), 4, "X"))
-        parts.append(sp)
-    return parts
-
-
 def wheels():
     tyre = tyre_mesh()
-    rim = kit.lib.merge(rim_parts(), "car_rim_src")
     out = []
     for i, c in enumerate(wheel_centres()):
         side = 1 if c[0] > 0 else -1
         flip = Matrix.Identity(4) if side > 0 else Matrix.Rotation(R(180), 4, "Z")
-        for src, nm in ((tyre, "tyre"), (rim, "rim")):
-            ob = bpy.data.objects.new(f"car_{nm}_{'fl fr rl rr'.split()[i]}", src.data)
-            ob.matrix_world = Matrix.Translation(c) @ flip
-            bpy.context.scene.collection.objects.link(ob)
-            out.append(ob)
+        ob = bpy.data.objects.new(f"car_tyre_{'fl fr rl rr'.split()[i]}", tyre.data)
+        ob.matrix_world = Matrix.Translation(c) @ flip
+        bpy.context.scene.collection.objects.link(ob)
+        out.append(ob)
     bpy.context.view_layer.update()
     # Flatten the contact patch: anything below the floor sits on it.
     me = tyre.data
     for v in me.vertices:
         if v.co.z + c[2] < 0:
             v.co.z = -c[2]
-    for o in (tyre, rim):
-        bpy.data.objects.remove(o)
+    bpy.data.objects.remove(tyre)
     return out
 
 
 def underbody():
-    """Stand-in for the real car under the cover: the body shell pulled in, arches cut out, painted, dark below."""
-    ob = body_shell()
+    """Stand-in for the real car under the cover: the body shell pulled in, arches cut out, all dark."""
+    ob = body_shell(levels=1)
     ob.name = "car_underbody"
     disp = ob.modifiers.new("in", "DISPLACE")
     disp.strength = -0.03
@@ -679,14 +643,7 @@ def underbody():
         kit.lib.apply_modifiers(ob)
         bpy.data.objects.remove(cut)
     ob.data.materials.clear()
-    ob.data.materials.append(kit.flat("car_paint", SPEC["look"]["paint"], rough=0.22))
     ob.data.materials.append(kit.flat("car_under", SPEC["look"]["under"], rough=0.9))
-    # Paint on the outside of the bodywork; the floor pan and the insides of the arches stay dark.
-    for f in ob.data.polygons:
-        arch = any(abs(math.hypot(f.center.y - y, f.center.z - z) - w["radius"] - 0.05) < 0.012
-                   for _, y, z in wheel_centres())
-        inner = abs(f.center.x) < 0.70 and abs(f.normal.x) > 0.7 and abs(f.center.y) < 1.75
-        f.material_index = 1 if f.normal.z < -0.6 or arch or inner else 0
     kit.lib.shade_smooth(ob.data, 40)
     return ob
 

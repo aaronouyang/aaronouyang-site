@@ -24,6 +24,7 @@ const personJsonLd = {
     "https://github.com/aaronouyang",
     "https://www.linkedin.com/in/aaronletianouyang",
     "https://www.youtube.com/@aaron_ouyang",
+    "https://x.com/aaronouyang_",
     "https://aaronouyang.artstation.com/",
   ],
 };
