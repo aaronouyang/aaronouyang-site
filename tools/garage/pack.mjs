@@ -4,8 +4,11 @@
 //   light         -> WebP, no larger than LIGHT_MAX (light is smooth)
 //   rough + metal -> WebP, red and green only; relief likewise (the third axis is worked out in the shader)
 //   probe.hdr     -> WebP holding the square root of the light
-//   garage.glb    -> fewer triangles where the shape does not change, then meshopt
+//   garage.glb    -> fewer triangles where the shape does not change, then meshopt, then gzip (models.bin)
+// Every atlas is written twice: small in tex/draft, which is all the visitor waits for, and in full in tex/,
+// which the page swaps in once they are inside.
 // Colour needs the Khronos `ktx` tool; see README.md for where to get it.
+import { gzipSync } from "node:zlib";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -29,13 +32,19 @@ const COLOR_QUALITY = { shell: 255, floor: 128 }; // 1 to 255; the walls are see
 const COLOR_SHARP = new Set(process.env.SHARP?.split(",") ?? ["hero_projects", "hero_contact"]);
 const PROBE_RANGE = 6; // the bake clamps the panorama here (PROBE_MAX in bake.py)
 /** How far simplifying may move a surface, as a share of the mesh's own size. */
-const MODEL_ERROR = process.env.MODEL_ERROR ?? "0.0002";
+const MODEL_ERROR = process.env.MODEL_ERROR ?? "0.0005";
 
 rmSync(tex, { recursive: true, force: true });
-mkdirSync(tex, { recursive: true });
+mkdirSync(join(tex, "draft"), { recursive: true });
 const manifest = JSON.parse(readFileSync(join(src, "manifest.json"), "utf8"));
 const png = (group, kind) => join(src, `${group}_${kind}.png`);
 const webp = (group, kind) => join(tex, `${group}_${kind}.webp`);
+// Lossy blocks in a relief map appear as little squares in anything shiny, so the glossy surfaces get near-lossless.
+const RELIEF = { floor: { nearLossless: true, quality: 60, effort: 6 }, shell: { nearLossless: true, quality: 20, effort: 6 } };
+/** Largest draft of each kind. Colour and light carry the picture; the rest only shapes the shine. */
+const DRAFT = { color: 1024, light: 1024, orm: 512, normal: 512 };
+const DRAFT_LARGE = { color: 2048, light: 1024, orm: 1024, normal: 512 }; // walls and floor
+const draft = (group, kind, level, quality) => level.webp(group === "floor" && kind === "normal" ? RELIEF.floor : { quality, effort: 6, smartSubsample: kind !== "light" }).toFile(join(tex, "draft", `${group}_${kind}.webp`));
 
 const pixels = async (file) => {
   const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -49,6 +58,11 @@ const pixels = async (file) => {
  * The colour atlas says what is empty: it is the only one that is exactly black there.
  */
 async function filled(group, kind, color, max = Infinity) {
+  const levels = await pyramid(group, kind, color);
+  return levels.find((level) => level.w <= max);
+}
+/** The same at every size, largest first. */
+async function pyramid(group, kind, color) {
   const top = kind === "color" ? { px: Buffer.from(color.px), w: color.w } : await pixels(png(group, kind));
   const ratio = color.w / top.w;
   top.on = new Uint8Array(top.w * top.w);
@@ -94,7 +108,7 @@ async function filled(group, kind, color, max = Infinity) {
     }
   }
   // A smaller copy is one of those averages: unlike a smooth resize, it never reaches over to the next piece.
-  return levels.find((level) => level.w <= max);
+  return levels;
 }
 const picture = ({ px, w }) => sharp(px, { raw: { width: w, height: w, channels: 3 } });
 
@@ -112,6 +126,16 @@ function pair({ px, w }, first, second) {
 async function pack(group) {
   const entry = manifest.groups[group];
   const color = await pixels(png(group, "color"));
+  const small = (levels, kind) => {
+    const { px, w } = levels.find((level) => level.w <= Math.min(levels[0].w / 2, (group === "floor" || group === "shell" ? DRAFT_LARGE : DRAFT)[kind]));
+    return { px: Buffer.from(px), w };
+  };
+  const drafts = [
+    draft(group, "color", picture(small(await pyramid(group, "color", color), "color")), 78),
+    draft(group, "light", picture(small(await pyramid(group, "light", color), "light")), 86),
+    draft(group, "orm", pair(small(await pyramid(group, "orm", color), "orm"), 1, 2), 72),
+    entry.normal && draft(group, "normal", pair(small(await pyramid(group, "normal", color), "normal"), 0, 1), 80),
+  ];
   const whole = picture(await filled(group, "color", color));
   entry.color = COLOR_SHARP.has(group) ? "webp" : "ktx2";
   if (entry.color === "webp") await whole.webp({ quality: 86, effort: 5, smartSubsample: true }).toFile(webp(group, "color"));
@@ -130,10 +154,9 @@ async function pack(group) {
   await pair(await filled(group, "orm", color), 1, 2).webp({ quality: 82, effort: 5, smartSubsample: true }).toFile(webp(group, "orm"));
 
   if (entry.normal) {
-    // Lossy blocks in a relief map appear as little squares in anything shiny, so the glossy surfaces get near-lossless.
-    const relief = group === "floor" ? { nearLossless: true, quality: 60, effort: 6 } : group === "shell" ? { nearLossless: true, quality: 20, effort: 6 } : { quality: 88, effort: 5 };
-    await pair(await filled(group, "normal", color), 0, 1).webp(relief).toFile(webp(group, "normal"));
+    await pair(await filled(group, "normal", color), 0, 1).webp(RELIEF[group] ?? { quality: 88, effort: 5 }).toFile(webp(group, "normal"));
   }
+  await Promise.all(drafts);
 }
 
 /** Radiance RGBE to 8-bit square root of the light. The browser squares it again. */
@@ -176,11 +199,14 @@ function packModels() {
   // Weld joins split corners so simplify can see across them.
   cli("weld", lighter, lighter);
   if (Number(MODEL_ERROR) > 0) cli("simplify", lighter, lighter, "--ratio", "0", "--error", MODEL_ERROR);
-  cli("meshopt", lighter, join(dst, "garage.glb"));
+  const packed = join(here, "work", "garage_packed.glb");
+  cli("meshopt", lighter, packed, "--level", "high", "--quantize-normal", "8");
+  // Hosts do not compress .glb by themselves, and meshopt is made to be compressed again.
+  writeFileSync(join(dst, "models.bin"), gzipSync(readFileSync(packed), { level: 9 }));
 }
 
 await Promise.all([...Object.keys(manifest.groups).map(pack), packProbe()]);
-rmSync(join(dst, "probe.hdr"), { force: true });
+for (const old of ["probe.hdr", "garage.glb", "manifest.json"]) rmSync(join(dst, old), { force: true });
 packModels();
 manifest.probe_range = PROBE_RANGE;
 
@@ -191,10 +217,13 @@ for (const file of ["basis_transcoder.js", "basis_transcoder.wasm"]) copyFileSyn
 
 // Browsers may keep these files for good, so a new bake needs a new address.
 const hash = createHash("sha1");
-const files = [join(dst, "garage.glb"), join(dst, "probe.webp"), ...readdirSync(tex).sort().map((f) => join(tex, f))];
+const inside = (dir) => readdirSync(dir).filter((f) => f.includes(".")).sort().map((f) => join(dir, f));
+const files = [join(dst, "models.bin"), join(dst, "probe.webp"), ...inside(join(tex, "draft")), ...inside(tex)];
 for (const file of files) hash.update(readFileSync(file));
 manifest.version = hash.digest("hex").slice(0, 10);
-writeFileSync(join(dst, "manifest.json"), JSON.stringify(manifest));
+// Part of the site's own code, so the page knows what to fetch without asking first.
+writeFileSync(join(here, "..", "..", "app", "garage", "manifest.json"), `${JSON.stringify(manifest)}\n`);
 
 const mb = (list) => (list.reduce((sum, f) => sum + statSync(f).size, 0) / 1e6).toFixed(2);
-console.log(`textures ${mb(files.slice(2))} MB, models ${mb([files[0]])} MB, reflections ${mb([files[1]])} MB -> public/garage (${manifest.version})`);
+const drafts = inside(join(tex, "draft"));
+console.log(`to open: models ${mb([files[0]])} + reflections ${mb([files[1]])} + drafts ${mb(drafts)} MB; then textures ${mb(inside(tex))} MB -> public/garage (${manifest.version})`);

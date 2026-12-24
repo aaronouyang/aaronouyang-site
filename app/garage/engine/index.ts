@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GarageCallbacks, GarageContent, GarageHandle, SectionId } from "../types";
+import bakeManifest from "../manifest.json";
 import { createAtmosphere, type LightInfo } from "./fx";
 import type { HazeInfo } from "./haze";
 import { Picture } from "./picture";
 import { createScreens } from "./screens";
-import { atlasLoader, breathe, persist, reflections } from "./textures";
+import { atlasLoader, breathe, persist, reflections, standIn, unzipped, type AtlasKind } from "./textures";
 
 type Vec3 = [number, number, number];
 type View = { position: Vec3; target: Vec3; lens: number };
@@ -114,57 +115,55 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
 
 
   // ---- load
-  const manifest: Manifest = await persist(() =>
-    fetch(`${BASE}/manifest.json`).then((r) => {
-      if (!r.ok) throw new Error(`manifest.json: ${r.status}`);
-      return r.json();
-    }),
-  );
+  // Written by tools/garage/pack.mjs and shipped with the code, so there is nothing to wait for.
+  const manifest = bakeManifest as unknown as Manifest;
   const groupNames = Object.keys(manifest.groups);
-  let done = 0;
-  const total = 2 + groupNames.length * 4;
-  const step = () => callbacks.onProgress?.(Math.min(0.99, ++done / total));
-
-  // Low-memory machines get the half-size atlases: a quarter of the texture memory.
+  // Low-memory machines stay at half resolution: a quarter of the texture memory.
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
   const lean = memory <= 4 || Math.min(screen.width, screen.height) < 720;
   const atlases = atlasLoader(renderer, BASE, manifest.version, lean);
+
+  const jobs = groupNames.flatMap((group) =>
+    (["color", "light", "orm", "normal"] as const).filter((kind) => kind !== "normal" || manifest.groups[group].normal).map((kind) => ({ group, kind })),
+  );
+  let done = 0;
   const counted = async <T>(work: Promise<T>) => {
     const result = await work;
-    step();
+    callbacks.onProgress?.(Math.min(0.99, ++done / (2 + jobs.length)));
     return result;
   };
-
+  const drafts = Promise.all(jobs.map(({ group, kind }) => counted(atlases.draft(group, kind))));
+  drafts.catch(() => {}); // awaited below; the models may fail first
   const gltfLoader = new GLTFLoader();
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-  const [gltf, environment, ...maps] = await Promise.all([
-    counted(persist(() => gltfLoader.loadAsync(`${BASE}/garage.glb?v=${manifest.version}`))),
+  const [gltf, environment] = await Promise.all([
+    counted(persist(() => unzipped(`${BASE}/models.bin?v=${manifest.version}`).then((data) => gltfLoader.parseAsync(data, "")))),
     counted(reflections(renderer, `${BASE}/probe.webp?v=${manifest.version}`, manifest.probe_range)),
-    ...groupNames.map((g) => Promise.all([
-      counted(atlases.color(g, manifest.groups[g].color)),
-      counted(atlases.pair(g, "orm")),
-      counted(atlases.light(g)),
-      counted(manifest.groups[g].normal ? atlases.pair(g, "normal") : Promise.resolve(null)),
-    ])),
   ]);
-  await atlases.upload();
 
   // ---- materials: baked colour, roughness/metal and light share one atlas per group
   const baked = new Map<string, THREE.MeshStandardMaterial>();
-  groupNames.forEach((g, i) => {
-    const [color, orm, light, normal] = maps[i];
+  for (const g of groupNames) {
     const material = bakedSurface(new THREE.MeshStandardMaterial({
-      map: color, roughnessMap: orm, roughness: 1, metalness: 1,
-      lightMap: light, lightMapIntensity: manifest.light_range * Math.PI,
+      map: standIn.color(), roughnessMap: standIn.orm(), roughness: 1, metalness: 1,
+      lightMap: standIn.light(), lightMapIntensity: manifest.light_range * Math.PI,
       envMap: environment.texture, envMapIntensity: 1,
       // Hovering an object lifts its own colour a little (see bakedSurface).
       emissive: 0xffffff, emissiveIntensity: 0,
       // No tangents in the file, so three derives them from the UVs, whose v runs the other way.
-      normalMap: normal, normalScale: new THREE.Vector2(1, -1),
+      normalMap: manifest.groups[g].normal ? standIn.normal() : null, normalScale: new THREE.Vector2(1, -1),
     }), manifest.room);
     material.envMapRotation.set(0, ENV_YAW, 0);
     baked.set(`bake_${g}`, material);
-  });
+  }
+  const slots = { color: "map", light: "lightMap", orm: "roughnessMap", normal: "normalMap" } as const;
+  /** Hand a texture to the graphics card, then show it in place of the one before. */
+  const put = (group: string, kind: AtlasKind, texture: THREE.Texture) => {
+    const material = baked.get(`bake_${group}`)!;
+    renderer.initTexture(texture);
+    material[slots[kind]]?.dispose();
+    material[slots[kind]] = texture;
+  };
 
   const disposables: { dispose(): void }[] = [environment];
   const tubes: THREE.Mesh[] = [];
@@ -177,6 +176,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     const bakedMaterial = baked.get(source.name);
     if (bakedMaterial) {
       mesh.material = bakedMaterial;
+      // Walls and floor are behind everything else, so draw them last and skip what is already covered.
+      if (/bake_(shell|floor)/.test(source.name)) mesh.renderOrder = 1;
     } else if (/screen_(tv_\d|laptop)/.test(mesh.name)) {
       tubes.push(mesh);
     } else {
@@ -239,7 +240,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // The opening move: a slow step forward into the room.
   let intro = options.startAt ? 0 : 1;
 
-  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: lean ? 2 : 4 });
+  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: lean || window.devicePixelRatio >= 1.75 ? 2 : 4 });
 
   let paused = false;
   // With nothing moving but dust, 30 frames a second look the same and leave the machine cool and quiet.
@@ -450,6 +451,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   canvas.addEventListener("webglcontextlost", onLost);
   document.addEventListener("visibilitychange", onVisibility);
 
+  // Prepare the shaders while the drafts are still arriving.
   try {
     // Shaders differ between drawing to a buffer and to the screen, so compile for the one that is used.
     renderer.setRenderTarget(picture.target);
@@ -460,12 +462,49 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // One frame before anyone is looking, so whatever the browser puts off until first use is already done.
   picture.render(0);
   await breathe();
+  const pictures = await drafts;
+  let slice = performance.now();
+  for (const [i, { group, kind }] of jobs.entries()) {
+    put(group, kind, pictures[i]);
+    if (performance.now() - slice < 8) continue;
+    await breathe();
+    slice = performance.now();
+  }
   callbacks.onProgress?.(1);
   callbacks.onReady?.();
   frame = requestAnimationFrame(tick);
 
+  // Now the full atlases, a few at a time. A draft whose replacement never comes simply stays.
+  const refine = async () => {
+    const first = new Set([...(focus ? manifest.hotspots[focus]?.groups ?? [] : []), "floor", "shell", "car"]);
+    const queue = jobs.filter(({ kind }) => !lean || kind === "color").sort((a, b) => Number(first.has(b.group)) - Number(first.has(a.group)));
+    let turn = Promise.resolve();
+    const worker = async () => {
+      for (let job = queue.shift(); job && !disposed; job = queue.shift()) {
+        const { group, kind } = job;
+        try {
+          const texture = await atlases.full(group, kind, kind === "color" ? manifest.groups[group].color : "webp");
+          // One upload at a time, with frames in between, so the picture never hitches.
+          turn = turn.then(async () => {
+            if (disposed) return texture.dispose();
+            put(group, kind, texture);
+            stir();
+            await breathe();
+            await breathe();
+          });
+          await turn;
+        } catch {
+          // Keep the draft.
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    atlases.dispose();
+  };
+  const refined = refine();
+
   if (process.env.NODE_ENV !== "production") {
-    (window as unknown as { __garage: unknown }).__garage = { THREE, picture, scene, camera, renderer, manifest, baked, atmosphere };
+    (window as unknown as { __garage: unknown }).__garage = { THREE, picture, scene, camera, renderer, manifest, baked, atmosphere, refined };
   }
 
   return {
@@ -516,7 +555,10 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       screens.dispose();
       atmosphere.dispose();
       atlases.dispose();
-      for (const m of baked.values()) m.dispose();
+      for (const m of baked.values()) {
+        for (const slot of Object.values(slots)) m[slot]?.dispose();
+        m.dispose();
+      }
       picture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

@@ -30,6 +30,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
+from mathutils.kdtree import KDTree  # noqa: E402
 
 import kit  # noqa: E402
 import plan  # noqa: E402
@@ -74,17 +75,20 @@ SPEC = {
         subsurf=2,
     ),
     "mirror": dict(x=0.875, y=0.047, z=0.945, r=0.08, scale=(1.05, 0.75, 0.75)),
-    "wheel": dict(axle_f=-1.213, axle_r=1.284, track=1.50, radius=0.326, width=0.235),
-    # Sheet, cut to reach `hem_z` above the floor all round (below zero, so it trails and the spare is trimmed)
+    # A solid base from the bodywork to the floor, spreading outward: (height, how far out). Without it the cloth
+    # falls in under the sills; with it the only way for spare cloth to go is out across the floor.
+    "skirt": [(0.55, -0.02), (0.30, 0.015), (0.12, 0.05), (0.0, 0.10)],
+    # Sheet, cut to reach `hem_z` above the floor all round (below zero, so the spare lies out on the floor)
     # plus `ease` of slack; ends rounded in plan. High friction stops it sliding off to one side.
     "cloth": dict(
-        quad=0.035, hem_z=-0.12, ease=0.03, shift=-0.05, corner=0.9, corner_width=0.72, drop=0.05, frames=150,
-        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=3.0,
+        quad=0.035, hem_z=-0.30, ease=0.03, shift=0.0, corner=0.9, corner_width=0.72, drop=0.05, frames=150,
+        quality=8, mass=0.3, air=1.0, tension=15.0, compression=12.0, shear=10.0, bending=1.5,
         damping=5.0, bending_damping=0.5, collision_quality=4, distance=0.012, friction=40,
         self_collision=True, self_distance=0.008, self_friction=5.0,
     ),
-    # After settling, everything below `ease_z` is stretched so the hem reaches the floor (a hair below, to seal it).
-    "to_floor": dict(ease_z=0.60, trim_z=0.03, sink=0.004, spread=0.12),
+    # After settling: cloth rests `lift` above the floor, so it is lowered by that, fading out by `ease_z`. Within
+    # `flat_width` of its edge, cloth lower than `flat_z` is eased down flat; the rest keeps `thick` off the floor.
+    "to_floor": dict(lift=0.02, ease_z=0.40, flat_width=0.16, flat_z=0.16, thick=0.007, hem=0.0035),  # the floor tape is at 0.002
     "cover_post": dict(subdivide=1, tris=40000, smooth=0.3, smooth_steps=2),
     "look": dict(cover="#938e82", cover_rough=0.92, weave_scale=260.0, weave_bump=0.08, wrinkle_bump=0.15,
                  hem_dark="#8f8a80", dust=0.45),
@@ -207,26 +211,23 @@ def mirrors(col=None):
     return out
 
 
-def wheel_centres():
-    w = SPEC["wheel"]
-    return [(sx * w["track"] / 2, y, w["radius"]) for y in (w["axle_f"], w["axle_r"]) for sx in (-1, 1)]
-
-
-def wheel_colliders(col=None):
-    w = SPEC["wheel"]
+def skirt(col=None):
+    st = SPEC["body"]["stations"]
+    line = [Vector((s[1], s[0], 0)) for s in st]
+    line = line + [Vector((-p.x, p.y, 0)) for p in reversed(line)]
+    n = len(line)
     out = []
-    for c in wheel_centres():
-        bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=w["radius"], radius2=w["radius"],
-                              depth=w["width"])
-        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(R(90), 3, "Y"), verts=bm.verts)
-        bmesh.ops.translate(bm, vec=c, verts=bm.verts)
-        out.append(_mesh_obj("car_wheel_collider", bm, col))
-    return out
+    for i, p in enumerate(line):
+        along = (line[(i + 1) % n] - line[i - 1]).normalized()
+        out.append(Vector((along.y, -along.x, 0)))
+    bm = bmesh.new()
+    _loft(bm, [[tuple(p + o * d + Vector((0, 0, z))) for p, o in zip(line, out)] for z, d in SPEC["skirt"]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _mesh_obj("car_skirt", bm, col)
 
 
 def collision_body(col=None):
-    return [body_shell(col), screen_shell(col), roof_shell(col), *mirrors(col), *wheel_colliders(col)]
+    return [body_shell(col), screen_shell(col), roof_shell(col), *mirrors(col), skirt(col)]
 
 
 # --------------------------------------------------------------------------- cloth simulation
@@ -394,39 +395,26 @@ def _border(t):
     return np.unique(uniq[count == 1])
 
 
-def _largest_piece(t, n):
-    root = np.arange(n)
-    while True:  # every point takes the lowest label among its neighbours until nothing changes
-        low = root[t].min(axis=1)
-        new = root.copy()
-        for k in range(3):
-            np.minimum.at(new, t[:, k], low)
-        if (new == root).all():
-            break
-        root = new
-    labels, count = np.unique(root[t[:, 0]], return_counts=True)
-    return root[t[:, 0]] == labels[count.argmax()]
-
-
 def to_floor(v, t, uv):
-    """Stretch the lowest part of the settled cover so it meets the floor everywhere, and trim what lies flat on it."""
+    """Settled cloth lies a finger's width above the floor. Lower it, and ease the last stretch before the edge
+    down flat, so no ripple stands open along the hem."""
     c = SPEC["to_floor"]
-    hem = v[_border(t)]
     out = v.copy()
-    for i in np.where(v[:, 2] < c["ease_z"])[0]:
-        # Height of the hem nearby, weighted so neighbouring points agree.
-        d = np.hypot(hem[:, 0] - v[i, 0], hem[:, 1] - v[i, 1])
-        w = np.exp(-((d - d.min()) / c["spread"]) ** 2)
-        h = float((hem[:, 2] * w).sum() / w.sum())
-        out[i, 2] = c["ease_z"] - (c["ease_z"] - v[i, 2]) * c["ease_z"] / max(c["ease_z"] - h, 0.05)
-    keep = out[t][:, :, 2].max(axis=1) > c["trim_z"]
-    t, uv = t[keep], uv[keep]
-    keep = _largest_piece(t, len(v))
-    t, uv = t[keep], uv[keep]
-    out[:, 2] = np.maximum(out[:, 2], c["sink"])
-    out[_border(t), 2] = -c["sink"]
-    used, t = np.unique(t, return_inverse=True)
-    return out[used], t.reshape(-1, 3), uv
+    near = np.clip(1 - v[:, 2] / c["ease_z"], 0, 1)
+    out[:, 2] = np.maximum(out[:, 2] - c["lift"] * near * near * (3 - 2 * near), 0)
+    hem = _border(t)
+    tree = KDTree(len(hem))
+    for k, i in enumerate(hem):
+        tree.insert(v[i], k)
+    tree.balance()
+    for i in np.where(out[:, 2] < c["flat_z"])[0]:
+        d = min(1.0, tree.find(v[i])[2] / c["flat_width"])
+        k = d * d * (3 - 2 * d)
+        w = 1 - out[i, 2] / c["flat_z"]  # cloth already well off the floor is left alone
+        out[i, 2] *= 1 - w * (1 - k)
+        out[i, 2] = max(out[i, 2], c["hem"] + (c["thick"] - c["hem"]) * k)
+    out[hem, 2] = c["hem"]
+    return out, t, uv
 
 
 def cover_arrays(rebake=False):

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow, Big_Shoulders_Stencil, Caveat } from "next/font/google";
+import bake from "./garage/manifest.json";
 import "./globals.css";
 import { siteDescription, siteName, siteUrl } from "./site";
 
@@ -48,6 +49,10 @@ export const metadata: Metadata = {
   },
 };
 
+// Fetched while the page's own code is still on its way, when the visit is going to open in the garage.
+const GARAGE_FIRST = ["models.bin", "probe.webp", ...["shell", "floor", "car"].flatMap((g) => [`tex/draft/${g}_color.webp`, `tex/draft/${g}_light.webp`])]
+  .map((file) => `/garage/${file}?v=${bake.version}`);
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -56,7 +61,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(matchMedia('(hover: none) and (pointer: coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))document.documentElement.dataset.device='touch';else if(location.pathname==='/'){var q=location.search,m=sessionStorage.getItem('site-mode')||localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d)document.documentElement.dataset.mode='garage'}}catch{}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(matchMedia('(hover: none) and (pointer: coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))document.documentElement.dataset.device='touch';else if(location.pathname==='/'){var q=location.search,m=sessionStorage.getItem('site-mode')||localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d){document.documentElement.dataset.mode='garage';${JSON.stringify(GARAGE_FIRST)}.forEach(function(h){var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.fetchPriority='low';l.href=h;document.head.appendChild(l)})}}}catch{}` }} />
       </head>
       <body
         className={`${body.variable} ${display.variable} ${hand.variable} antialiased`}

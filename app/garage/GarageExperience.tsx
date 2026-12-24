@@ -10,6 +10,9 @@ import { pageFor } from "./places";
 import { discardGarage, enterGarage, leaveGarage } from "./session";
 import { SECTIONS, isSection, type GarageHandle, type SectionId } from "./types";
 
+// The head script has already decided this visit opens in the garage, so do not wait for React to ask for its code.
+if (typeof document !== "undefined" && document.documentElement.dataset.mode === "garage") import("./engine").catch(() => {}); // asked for again, and handled, in session.ts
+
 type Mode = "pending" | "plain" | "garage";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

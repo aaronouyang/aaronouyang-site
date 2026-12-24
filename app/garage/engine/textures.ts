@@ -45,81 +45,84 @@ export async function pictureTexture(url: string, options: { flipY?: boolean; sc
   return texture;
 }
 
-/** Loads the baked atlases. `lean` keeps only half the resolution, for machines short of memory. */
+export type AtlasKind = "color" | "orm" | "light" | "normal";
+
+const single = (r: number, g: number, b: number, color: boolean, two = false) => {
+  const t = new THREE.DataTexture(two ? new Uint8Array([r, g]) : new Uint8Array([r, g, b, 255]), 1, 1, two ? THREE.RGFormat : THREE.RGBAFormat);
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+};
+/** One-texel stand-ins, so shaders can be prepared before any picture has arrived. */
+export const standIn: Record<AtlasKind, () => THREE.Texture> = {
+  color: () => single(40, 40, 40, true),
+  light: () => single(0, 0, 0, true),
+  orm: () => single(200, 0, 0, false, true),
+  normal: () => single(128, 128, 0, false, true),
+};
+
+/**
+ * Loads the baked atlases: first a small draft of each, enough to open on, then the full ones.
+ * `lean` stops at half resolution, for machines short of memory.
+ */
 export function atlasLoader(renderer: THREE.WebGLRenderer, base: string, version: string, lean: boolean) {
-  const unpacker = () => new KTX2Loader().setTranscoderPath(`${base}/basis/`).detectSupport(renderer).setWorkerLimit(3);
-  let ktx = unpacker();
+  let ktx: KTX2Loader | null = null;
   const spent = new Set<KTX2Loader>();
   const compressed = async (address: string) => {
-    const mine = ktx;
+    const mine = (ktx ??= new KTX2Loader().setTranscoderPath(`${base}/basis/`).detectSupport(renderer).setWorkerLimit(2));
     try {
       return await mine.loadAsync(address);
     } catch (error) {
       // If its own code failed to download, the unpacker never tries again. Only a new one will.
       spent.add(mine);
-      if (ktx === mine) ktx = unpacker();
+      if (ktx === mine) ktx = null;
       throw error;
     }
   };
-  const retire = () => {
-    for (const old of [...spent, ktx]) old.dispose();
-    spent.clear();
-  };
-  const all: THREE.Texture[] = [];
-  const finish = (t: THREE.Texture) => {
+  const finish = (t: THREE.Texture, group: string, kind: AtlasKind) => {
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    all.push(t);
+    if (kind === "orm" || kind === "normal") t.format = THREE.RGFormat; // two numbers per texel
+    else t.colorSpace = THREE.SRGBColorSpace;
+    if (kind === "light" && group === "car") {
+      // Cloth has hair-thin triangles in its creases, where the card would pick the smallest copy: the
+      // average of the whole cover, which shows as white specks in the dark. Light is smooth enough without.
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+    }
     return t;
   };
-  const url = (name: string, kind: string) => `${base}/tex/${name}.${kind}?v=${version}`;
   return {
-    async color(group: string, kind: string) {
-      const t = kind === "ktx2"
-        ? await persist(() => compressed(url(`${group}_color`, kind)))
-        : await persist(() => pictureTexture(url(`${group}_color`, kind), { scale: lean ? 0.5 : 1 }));
-      if (lean && kind === "ktx2" && t.mipmaps && t.mipmaps.length > 1) {
+    async draft(group: string, kind: AtlasKind) {
+      return finish(await persist(() => pictureTexture(`${base}/tex/draft/${group}_${kind}.webp?v=${version}`)), group, kind);
+    },
+    async full(group: string, kind: AtlasKind, format: "ktx2" | "webp" = "webp") {
+      const url = `${base}/tex/${group}_${kind}.${format}?v=${version}`;
+      if (format === "webp") return finish(await persist(() => pictureTexture(url, { scale: lean ? 0.5 : 1 })), group, kind);
+      const t = await persist(() => compressed(url));
+      if (lean && t.mipmaps && t.mipmaps.length > 1) {
         t.mipmaps.shift();
-        const top = t.mipmaps[0] as { width: number; height: number };
-        (t.image as { width: number; height: number }).width = top.width;
-        (t.image as { width: number; height: number }).height = top.height;
+        const { width, height } = t.mipmaps[0] as { width: number; height: number };
+        Object.assign(t.image as object, { width, height });
       }
-      if (kind === "ktx2") t.onUpdate = () => {
+      t.onUpdate = () => {
         t.mipmaps = []; // the graphics card has its copy
         t.onUpdate = null;
       };
-      t.colorSpace = THREE.SRGBColorSpace;
-      return finish(t);
+      return finish(t, group, kind);
     },
-    async light(group: string) {
-      const t = await persist(() => pictureTexture(url(`${group}_light`, "webp"), { scale: lean ? 0.5 : 1 }));
-      t.colorSpace = THREE.SRGBColorSpace;
-      if (group === "car") {
-        // Cloth has hair-thin triangles in its creases, where the card would pick the smallest copy: the
-        // average of the whole cover, which shows as white specks in the dark. Light is smooth enough without.
-        t.generateMipmaps = false;
-        t.minFilter = THREE.LinearFilter;
-      }
-      return finish(t);
-    },
-    /** Two numbers per texel: roughness and metal, or the lean of the surface. */
-    async pair(group: string, kind: "orm" | "normal") {
-      const t = await persist(() => pictureTexture(url(`${group}_${kind}`, "webp"), { scale: lean ? 0.5 : 1 }));
-      t.format = THREE.RGFormat;
-      return finish(t);
-    },
-    /** Hand everything to the graphics card a piece at a time, so the page never freezes. */
-    async upload() {
-      for (const t of all) {
-        renderer.initTexture(t);
-        await breathe();
-      }
-      retire();
-    },
+    /** Close the unpacker's workers. */
     dispose() {
-      retire();
-      for (const t of all) t.dispose();
+      for (const old of [...spent, ktx]) old?.dispose();
+      spent.clear();
+      ktx = null;
     },
   };
+}
+
+/** The models, gzipped. */
+export async function unzipped(url: string) {
+  const { body } = await get(url);
+  return new Response(body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
 /** Let the browser draw and handle input before carrying on. */
