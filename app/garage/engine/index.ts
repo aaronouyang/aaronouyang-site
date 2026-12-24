@@ -240,7 +240,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // The opening move: a slow step forward into the room.
   let intro = options.startAt ? 0 : 1;
 
-  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 20, samples: lean || window.devicePixelRatio >= 1.75 ? 2 : 4 });
+  const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 16, samples: lean ? 2 : 4 });
 
   let paused = false;
   // With nothing moving but dust, 30 frames a second look the same and leave the machine cool and quiet.

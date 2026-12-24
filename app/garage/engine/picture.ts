@@ -11,7 +11,7 @@ import { hazeMaterial, screenVertex, type HazeInfo } from "./haze";
  * The bracketed steps are soft by nature and run at a fixed low resolution, whatever the display.
  */
 
-const HAZE_LINES = 450;
+const HAZE_LINES = 360;
 const BLOOM_LINES = 512;
 const BLOOM_KERNELS = [6, 10, 14, 18, 22];
 /** Weight of each blur size, smallest first. They favour the wide ones: a veil of glare, not a halo. */
