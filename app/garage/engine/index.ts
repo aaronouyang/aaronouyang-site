@@ -243,6 +243,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 16, samples: lean ? 2 : 4 });
 
   let paused = false;
+  const onReturn: (() => void)[] = [];
   // With nothing moving but dust, 30 frames a second look the same and leave the machine cool and quiet.
   let stirredAt = 0, drawnAt = 0, resting = false;
   const stir = () => { stirredAt = performance.now(); };
@@ -475,12 +476,19 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   frame = requestAnimationFrame(tick);
 
   // Now the full atlases, a few at a time. A draft whose replacement never comes simply stays.
+  const queue = jobs.filter(({ kind }) => !lean || kind === "color");
+  const hurry = (groups: string[]) => queue.sort((a, b) => Number(groups.includes(b.group)) - Number(groups.includes(a.group)));
+  hurry(["floor", "shell", "car"]);
+  const lookingAt = () => { if (focus) hurry(manifest.hotspots[focus]?.groups ?? []); };
+  lookingAt();
   const refine = async () => {
-    const first = new Set([...(focus ? manifest.hotspots[focus]?.groups ?? [] : []), "floor", "shell", "car"]);
-    const queue = jobs.filter(({ kind }) => !lean || kind === "color").sort((a, b) => Number(first.has(b.group)) - Number(first.has(a.group)));
     let turn = Promise.resolve();
     const worker = async () => {
-      for (let job = queue.shift(); job && !disposed; job = queue.shift()) {
+      while (queue.length && !disposed) {
+        // Nothing is downloaded for a garage nobody is in.
+        if (paused) await new Promise<void>((resolve) => onReturn.push(resolve));
+        const job = queue.shift();
+        if (!job || disposed) break;
         const { group, kind } = job;
         try {
           const texture = await atlases.full(group, kind, kind === "color" ? manifest.groups[group].color : "webp");
@@ -511,6 +519,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     focus(id) {
       focus = id;
       view = viewFor(id);
+      lookingAt();
       stir();
       intro = 0;
       drag.wantYaw = drag.wantPitch = 0;
@@ -530,6 +539,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       stir();
       focus = id;
       view = viewFor(id);
+      lookingAt();
+      for (const go of onReturn.splice(0)) go();
       // Cut straight to the view, then play the step forward again.
       first = true;
       intro = id ? 0 : 1;
@@ -543,6 +554,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     dispose() {
       if (disposed) return;
       disposed = true;
+      for (const go of onReturn.splice(0)) go();
       canvas.removeEventListener("webglcontextlost", onLost);
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", onVisibility);
