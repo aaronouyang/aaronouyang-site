@@ -5,12 +5,10 @@ import "./globals.css";
 import { siteDescription, siteName, siteUrl } from "./site";
 
 // Road-sign sans for reading, a paint stencil for headings, marker handwriting for labels.
-const body = Barlow({
-  variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
+// Only the plain weight and the headings are fetched up front; the rest arrive if a page uses them.
+const body = Barlow({ variable: "--font-body", subsets: ["latin"], weight: "400" });
+const bodyBold = Barlow({ variable: "--font-body-bold", subsets: ["latin"], weight: ["500", "600"], preload: false });
+const bodyItalic = Barlow({ variable: "--font-body-italic", subsets: ["latin"], weight: "400", style: "italic", preload: false });
 
 const display = Big_Shoulders_Stencil({
   variable: "--font-display",
@@ -24,8 +22,9 @@ const display = Big_Shoulders_Stencil({
 const hand = Caveat({
   variable: "--font-hand",
   subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: "600",
   display: "swap",
+  preload: false, // only the garage is labelled by hand
 });
 
 export const metadata: Metadata = {
@@ -64,7 +63,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('site-theme')==='light')document.documentElement.dataset.theme='light'}catch{}try{if(matchMedia('(hover: none) and (pointer: coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))document.documentElement.dataset.device='touch';else if(location.pathname==='/'){var q=location.search,m=sessionStorage.getItem('site-mode')||localStorage.getItem('site-mode'),d=/[?&](garage|at)\\b/.test(q)?1:/[?&]plain\\b/.test(q)?0:m==='garage'?1:m==='plain'?0:!matchMedia('(prefers-reduced-motion: reduce)').matches;if(d){document.documentElement.dataset.mode='garage';${JSON.stringify(GARAGE_FIRST)}.forEach(function(h){var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.fetchPriority='low';l.href=h;document.head.appendChild(l)})}}}catch{}` }} />
       </head>
       <body
-        className={`${body.variable} ${display.variable} ${hand.variable} antialiased`}
+        className={`${body.variable} ${bodyBold.variable} ${bodyItalic.variable} ${display.variable} ${hand.variable} antialiased`}
       >
         {children}
       </body>

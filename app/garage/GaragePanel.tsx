@@ -1,8 +1,8 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { bio, footerLinks, oledIntro, projects, threeD } from "../content";
 import OledChecker from "../oled/OledChecker";
 import OledExplainer from "../oled/OledExplainer";
-import type { Video } from "../videos/data";
+import { still, stills, type Video } from "../videos/data";
 import { placeFor, type Place } from "./places";
 import { SECTIONS, type SectionId } from "./types";
 
@@ -39,6 +39,13 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
   const open = !!post || oled;
   const title = post?.title ?? (oled ? "OLED Wallpaper Checker" : id === "about" ? "Aaron Ouyang" : section.title);
 
+  // Someone using the keyboard should land in the card, not be left on the button that opened it. Mouse users
+  // notice nothing: focus set from code after a click draws no ring.
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!card.current?.contains(document.activeElement)) card.current?.focus({ preventScroll: true });
+  }, [detail]);
+
   const goTo = (place: Place) => {
     onSection(place.section);
     if (place.detail) onDetail(place.detail);
@@ -53,7 +60,7 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
   };
 
   return (
-    <section className="garage-panel" data-garage-panel aria-label={title}>
+    <section ref={card} tabIndex={-1} className="garage-panel" data-garage-panel aria-label={title}>
       <div className="garage-panel-head" data-detail={open}>
         <div>
           {open ? (
@@ -177,7 +184,7 @@ export default function GaragePanel({ id, detail, posts, videos, onDetail, onSec
                   <span className="garage-video-image">
                     {/* Loaded straight from the video host: these are small and only requested when the card opens. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={video.thumbnail.replace("maxresdefault", "mqdefault")} alt="" loading="lazy" />
+                    <img src={still(video.id, "small")} srcSet={stills(video.id)} sizes="260px" alt="" loading="lazy" />
                   </span>
                   <span className="garage-video-title">{video.title}</span>
                 </a>

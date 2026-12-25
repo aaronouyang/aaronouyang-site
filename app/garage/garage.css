@@ -90,7 +90,7 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 72vw); display: grid; gap: 14px; }
 .garage-loading p { font-family: var(--font-display), Impact, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: .05em; text-transform: uppercase; }
 .garage-failed span { font-size: 17px; line-height: 1.5; }
-.garage-failed button { justify-self: start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--sodium); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.garage-failed button { justify-self: start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--sodium); color: var(--ink); font: inherit; font-family: var(--font-body-bold), sans-serif; font-size: 17px; font-weight: 600; cursor: pointer; }
 .garage-failed button:hover { background: var(--paint); }
 .garage-progress { height: 10px; background: #1b1e1f; overflow: hidden; }
 .garage-progress span {
@@ -98,8 +98,9 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
   background: repeating-linear-gradient(-45deg, #e0a800 0 10px, #17191a 10px 20px);
 }
 .garage-hint {
-  position: absolute; left: 50%; bottom: calc(var(--edge) + 68px); transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center;
-  font-size: 16px; color: var(--paint); text-shadow: 0 1px 12px rgba(0, 0, 0, .9), 0 0 3px rgba(0, 0, 0, .9); pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(var(--edge) + 64px); transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center;
+  padding: 7px 16px 8px; border-radius: 3px; background: rgba(11, 13, 14, .72); /* it lies across the sunlit floor */
+  font-size: 16px; color: var(--paint); pointer-events: none;
   animation: garage-fade 900ms ease 600ms backwards;
 }
 @keyframes garage-fade { from { opacity: 0; } }
@@ -139,6 +140,7 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
   transition: background-color 160ms ease, color 160ms ease;
 }
 .garage-close:hover, .garage-close:focus-visible { background: var(--ink); color: var(--manila); }
+.garage-panel:focus { outline: none; }
 .garage-panel :focus-visible { outline-color: var(--oxide); outline-offset: 3px; }
 .garage-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 26px 0; margin-right: -12px; scrollbar-width: thin; scrollbar-color: #b9a981 transparent; }
 .garage-panel a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: color 140ms ease; }
@@ -150,11 +152,11 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-links { display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 17px; }
 .garage-links a { display: inline-flex; align-items: center; min-height: 40px; }
 .garage-links-stack { display: grid; gap: 0; font-size: 22px; }
-.garage-links-stack a { min-height: 52px; border-bottom: 1px dashed var(--pencil); font-weight: 500; }
+.garage-links-stack a { min-height: 52px; border-bottom: 1px dashed var(--pencil); font-family: var(--font-body-bold), sans-serif; font-weight: 500; }
 
 .garage-entry { padding: 20px 0; border-top: 1px dashed var(--pencil); }
 .garage-entry:first-child { padding-top: 0; border-top: 0; }
-.garage-entry h3 { font-family: var(--font-body), sans-serif; font-weight: 600; font-size: clamp(22px, 1.8vw, 27px); line-height: 1.15; margin-bottom: 6px; }
+.garage-entry h3 { font-family: var(--font-body-bold), sans-serif; font-weight: 600; font-size: clamp(22px, 1.8vw, 27px); line-height: 1.15; margin-bottom: 6px; }
 .garage-entry h3 a { text-decoration-thickness: 2px; }
 /* A project that opens here in the garage rather than on its own site. */
 .garage-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; transition: color 140ms ease; }
@@ -166,7 +168,7 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-posts button { display: grid; gap: 4px; width: 100%; padding: 18px 0; border: 0; border-top: 1px dashed var(--pencil); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: color 140ms ease; }
 .garage-posts button:hover, .garage-posts button:focus-visible { color: var(--oxide); }
 .garage-posts li:first-child button { padding-top: 0; border-top: 0; }
-.garage-post-title { font-weight: 600; font-size: clamp(24px, 2vw, 30px); line-height: 1.15; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+.garage-post-title { font-family: var(--font-body-bold), sans-serif; font-weight: 600; font-size: clamp(24px, 2vw, 30px); line-height: 1.15; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
 .garage-posts time { font-size: 15px; color: var(--pencil); }
 
 /* A post or tool opened from its section. */
@@ -176,7 +178,7 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-article { font-size: 17.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .garage-article > time { display: block; font-size: 15px; color: var(--pencil); }
 .garage-article > * + * { margin-top: 1.1em; }
-.garage-article :is(h2, h3, h4) { font-weight: 600; line-height: 1.2; margin-top: 1.7em; }
+.garage-article :is(h2, h3, h4) { font-family: var(--font-body-bold), sans-serif; font-weight: 600; line-height: 1.2; margin-top: 1.7em; }
 .garage-article :is(h2, h3, h4) + p { margin-top: .5em; }
 .garage-article h2 { font-size: 27px; }
 .garage-article h3 { font-size: 22px; }
@@ -185,7 +187,7 @@ html[data-mode="garage"] .site-frame { visibility: hidden; }
 .garage-tool .tool-explainer { margin-top: 32px; font-size: 16px; line-height: 1.6; }
 
 .garage-lede { font-size: 18.5px; line-height: 1.55; margin-bottom: 22px; max-width: 46ch; }
-.garage-stack { display: grid; justify-items: start; gap: 10px; font-size: 19px; font-weight: 500; }
+.garage-stack { display: grid; justify-items: start; gap: 10px; font-family: var(--font-body-bold), sans-serif; font-size: 19px; font-weight: 500; }
 .garage-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .garage-video { display: grid; gap: 8px; align-content: start; text-decoration: none !important; }
 .garage-video-image { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 2px; background: #cdbf9c; outline: 1px solid rgba(29, 27, 23, .35); }

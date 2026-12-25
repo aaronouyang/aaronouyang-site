@@ -1,11 +1,10 @@
 import Link from "next/link";
-import Markdown from "react-markdown";
 import SiteShell from "./components/SiteShell";
 import { bio } from "./content";
 import GarageExperience from "./garage/GarageExperience";
 import { getVideos } from "./videos/data";
+import PostBody from "./writing/PostBody";
 import { posts } from "./writing/posts";
-
 import { siteUrl } from "./site";
 
 export const metadata = {
@@ -34,17 +33,7 @@ export default async function HomePage() {
   // Rendered here so posts can be read inside the garage without shipping a Markdown parser to it.
   const garagePosts = posts.map(({ slug, title, date, displayDate, body }) => ({
     slug, title, date, displayDate,
-    body: (
-      <Markdown
-        components={{
-          a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
-          // eslint-disable-next-line @next/next/no-img-element
-          img: ({ src, alt }) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" />,
-        }}
-      >
-        {body}
-      </Markdown>
-    ),
+    body: <PostBody body={body} inGarage />,
   }));
 
   return (

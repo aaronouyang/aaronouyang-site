@@ -5,7 +5,7 @@ import { projects } from "../content";
 export const metadata = {
   title: "Projects",
   description:
-    "Projects by Aaron Ouyang, including MergeGlass, Noctia, DPAD, and YouTube Subscription Folders.",
+    `Projects by Aaron Ouyang, including ${projects.slice(0, 4).map((p) => p.title).join(", ")} and more.`,
   alternates: { canonical: "/projects" },
 };
 

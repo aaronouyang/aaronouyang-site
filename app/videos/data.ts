@@ -1,6 +1,11 @@
 import { videoLinks } from "../content";
 
-export type Video = { href: string; thumbnail: string; title: string };
+export type Video = { href: string; id: string; title: string };
+
+/** 320, 640 and 1280 wide. The middle one is 4:3 with bars; cropping to 16:9 takes them off. */
+const STILLS = { small: "mqdefault", medium: "sddefault", large: "maxresdefault" };
+export const still = (id: string, size: keyof typeof STILLS) => `https://i.ytimg.com/vi_webp/${id}/${STILLS[size]}.webp`;
+export const stills = (id: string) => `${still(id, "small")} 320w, ${still(id, "medium")} 640w, ${still(id, "large")} 1280w`;
 
 function getYouTubeVideoId(href: string) {
   try {
@@ -18,16 +23,6 @@ function getYouTubeVideoId(href: string) {
   } catch {
     return null;
   }
-}
-
-function getYouTubeThumbnail(href: string) {
-  const videoId = getYouTubeVideoId(href);
-
-  if (!videoId) {
-    return null;
-  }
-
-  return `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
 }
 
 async function getYouTubeTitle(href: string) {
@@ -55,9 +50,9 @@ export async function getVideos(): Promise<Video[]> {
     await Promise.all(
       videoLinks.map(async (href) => ({
         href,
-        thumbnail: getYouTubeThumbnail(href),
+        id: getYouTubeVideoId(href),
         title: await getYouTubeTitle(href),
       })),
     )
-  ).filter((video): video is Video => Boolean(video.thumbnail));
+  ).filter((video): video is Video => Boolean(video.id));
 }

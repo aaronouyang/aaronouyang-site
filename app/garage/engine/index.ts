@@ -123,6 +123,9 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   const lean = memory <= 4 || Math.min(screen.width, screen.height) < 720;
   const atlases = atlasLoader(renderer, BASE, manifest.version, lean);
 
+  // For anyone who has asked for less motion: cut between views, and hold the camera still.
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   const jobs = groupNames.flatMap((group) =>
     (["color", "light", "orm", "normal"] as const).filter((kind) => kind !== "normal" || manifest.groups[group].normal).map((kind) => ({ group, kind })),
   );
@@ -197,7 +200,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   });
   scene.add(gltf.scene);
   tubes.sort((a, b) => a.name.localeCompare(b.name));
-  const screens = createScreens(tubes, options.content);
+  const screens = createScreens(tubes, options.content, calm);
   const atmosphere = createAtmosphere(manifest.lights ?? [], manifest.haze);
   scene.add(atmosphere.group);
 
@@ -238,7 +241,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
   // Dragging turns the head; it eases back when let go on a mouse, and stays put on touch.
   const drag = { active: false, touch: false, yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, lastX: 0, lastY: 0 };
   // The opening move: a slow step forward into the room.
-  let intro = options.startAt ? 0 : 1;
+  let intro = options.startAt || calm ? 0 : 1;
 
   const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 16, samples: lean ? 2 : 4 });
 
@@ -363,7 +366,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     wantLook.set(...view.target);
     // Parallax: slide the camera a little against the pointer, less when close in on an object.
     const reach = wantPos.distanceTo(wantLook);
-    const amount = Math.min(0.45, reach * 0.045);
+    const amount = calm ? 0 : Math.min(0.45, reach * 0.045);
     const ease = 1 - Math.exp(-4 * dt);
     pointer.sx += ((pointer.inside ? pointer.x : 0) - pointer.sx) * ease;
     pointer.sy += ((pointer.inside ? pointer.y : 0) - pointer.sy) * ease;
@@ -386,7 +389,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       wantPos.y += back * 0.25;
     }
 
-    const k = first || intro > 0 ? 1 : 1 - Math.exp(-2.6 * dt);
+    const k = first || calm || intro > 0 ? 1 : 1 - Math.exp(-2.6 * dt);
     pos.lerp(wantPos, k);
     look.lerp(wantLook, k);
     // With the card open the subject has to fit the part of the frame the card leaves free.
@@ -406,7 +409,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
         wantY = 26; // clear of the row of tape labels
       } else wantY = height * 0.24;
     }
-    const s = 1 - Math.exp(-3 * dt);
+    const s = calm ? 1 : 1 - Math.exp(-3 * dt);
     shiftX += (wantX - shiftX) * s;
     shiftY += (wantY - shiftY) * s;
     if (Math.abs(shiftX) > 0.5 || Math.abs(shiftY) > 0.5) camera.setViewOffset(width, height, shiftX, shiftY, width, height);
@@ -428,7 +431,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     atmosphere.update(time, dt);
     // Neon hums: mostly steady, with the odd stutter in the warm tube.
     neon.forEach((m, i) => {
-      const stutter = i === neon.length - 1 && Math.sin(time * 0.9) > 0.985 ? 0.35 + 0.65 * Math.round(Math.sin(time * 61)) : 1;
+      const stutter = !calm && i === neon.length - 1 && Math.sin(time * 0.9) > 0.985 ? 0.35 + 0.65 * Math.round(Math.sin(time * 61)) : 1;
       m.color.copy(m.userData.base).multiplyScalar((0.95 + 0.05 * Math.sin(time * 23 + i)) * Math.max(0.3, stutter));
     });
     if (hovered) {
@@ -543,7 +546,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
       for (const go of onReturn.splice(0)) go();
       // Cut straight to the view, then play the step forward again.
       first = true;
-      intro = id ? 0 : 1;
+      intro = id || calm ? 0 : 1;
       drag.yaw = drag.pitch = drag.wantYaw = drag.wantPitch = 0;
       shiftX = shiftY = 0;
       lens = view.lens;

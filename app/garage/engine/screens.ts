@@ -32,7 +32,7 @@ const fragment = /* glsl */ `
   }`;
 
 /** Puts the video thumbnails on the television tubes, cycling them with a burst of static. */
-export function createScreens(meshes: THREE.Mesh[], content: GarageContent): Screens {
+export function createScreens(meshes: THREE.Mesh[], content: GarageContent, calm: boolean): Screens {
   const textures: THREE.Texture[] = [];
   let disposed = false, pending = content.screens.length;
   for (const item of content.screens) {
@@ -54,6 +54,15 @@ export function createScreens(meshes: THREE.Mesh[], content: GarageContent): Scr
     return { material, index: -1, next: 2 + i * 1.7, changing: 0 };
   });
 
+  const any = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+  const show = (tube: (typeof tubes)[number], index: number) => {
+    tube.index = index;
+    tube.material.uniforms.map.value = textures[index];
+    tube.material.uniforms.ready.value = 1;
+    tube.next = 7 + Math.random() * 9;
+    tube.changing = calm ? 0 : 0.5;
+  };
+
   return {
     update(time, dt) {
       for (const tube of tubes) {
@@ -63,15 +72,19 @@ export function createScreens(meshes: THREE.Mesh[], content: GarageContent): Scr
         if (textures.length === 0 || (pending > 0 && textures.length < tubes.length)) continue;
         tube.next -= dt;
         if (tube.index < 0 || tube.next <= 0) {
-          // Pick a picture no other tube is showing, if there is one.
+          // A picture no other tube is showing. With none spare, trade with another tube instead.
           const used = new Set(tubes.map((t) => t.index));
           const free = textures.map((_, i) => i).filter((i) => !used.has(i));
-          const pool = free.length ? free : textures.map((_, i) => i);
-          tube.index = pool[Math.floor(Math.random() * pool.length)];
-          u.map.value = textures[tube.index];
-          u.ready.value = 1;
-          tube.next = 7 + Math.random() * 9;
-          tube.changing = 0.5;
+          if (free.length) show(tube, any(free));
+          else {
+            const others = tubes.filter((t) => t !== tube && t.index >= 0);
+            if (tube.index < 0) show(tube, any(textures.map((_, i) => i)));
+            else if (others.length) {
+              const other = any(others), mine = tube.index;
+              show(tube, other.index);
+              show(other, mine);
+            } else tube.next = 10;
+          }
         }
         tube.changing = Math.max(0, tube.changing - dt);
         u.change.value = tube.changing * 2;

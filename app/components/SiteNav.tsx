@@ -14,6 +14,8 @@ const links = [
 
 export default function SiteNav() {
   const pathname = usePathname();
+  // The OLED checker has its own address but is one of the projects.
+  const here = pathname === "/oled" ? "/projects" : pathname;
   const navRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<HTMLAnchorElement[]>([]);
   const motionQuery = useRef<MediaQueryList | null>(null);
@@ -69,7 +71,7 @@ export default function SiteNav() {
       onPointerMove={updateProximity} onPointerLeave={resetProximity}
       onPointerCancel={resetProximity} onClick={resetProximity}>
       {links.map(({ href, label }) => (
-        <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
+        <Link key={href} href={href} aria-current={pathname === href ? "page" : here === href || here.startsWith(href + "/") ? "true" : undefined}>
           <span className="site-nav-marker" aria-hidden="true" />
           <span className="site-nav-label">{label}</span>
         </Link>

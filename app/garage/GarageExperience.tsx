@@ -19,6 +19,11 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 
 type Start = { section: SectionId; detail: string | null };
 
+/** What this entry of the tab's history says is open: how many steps deep, and how many of those it arrived with. */
+function historyMark(): { steps: number; floor: number; section: string | null; detail: string | null } {
+  return { steps: 0, floor: 0, section: null, detail: null, ...window.history.state?.garage };
+}
+
 function readPreference(): { mode: "plain" | "garage"; at: Start | null } {
   // Before anything else, so neither a shared garage link nor an old choice can bring it up.
   if (!garageAllowed()) return { mode: "plain", at: null };
@@ -62,7 +67,7 @@ export default function GarageExperience({ posts, videos }: Props) {
       // Straight from the video host (it allows cross-origin use), with the site's image optimiser as a fallback.
       // The 480-wide size is plenty for a small tube, and is already letterboxed to 4:3.
       screens: videos.map((v) => {
-        const url = v.thumbnail.replace("maxresdefault", "hqdefault");
+        const url = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`; // the WebP copies may not be read across sites
         return { url, fallback: `/_next/image?url=${encodeURIComponent(url)}&w=640&q=75` };
       }),
     }),
@@ -201,6 +206,65 @@ export default function GarageExperience({ posts, videos }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [mode]);
 
+  // The browser's Back button closes what is open, one step at a time, instead of leaving the site. Each step
+  // opened (a card, then something on it) is an entry in the tab's history that says what it shows. What the
+  // garage opened on is not a step: Back from there returns to the page the visitor came from.
+  const steps = focus ? (detail ? 2 : 1) : 0;
+  const landed = useRef(false);
+  const unwinding = useRef(false);
+  const settle = useRef(() => {});
+  useEffect(() => {
+    settle.current = () => {
+      const { steps: recorded, floor } = historyMark();
+      const mark = (n: number, from: number) => ({ ...window.history.state, garage: { steps: n, floor: from, section: focus, detail: n === 2 ? detail : null } });
+      if (!landed.current && !recorded) {
+        window.history.replaceState(mark(steps, steps), "");
+      } else if (steps < recorded && recorded > floor) {
+        // Closed by other means: take back the entries it added. Carries on in the popstate, below.
+        unwinding.current = true;
+        window.history.go(Math.max(steps, floor) - recorded);
+        return;
+      } else {
+        const now = Math.min(steps, recorded);
+        window.history.replaceState(mark(now, Math.min(floor, now)), "");
+        for (let n = now + 1; n <= steps; n++) window.history.pushState(mark(n, Math.min(floor, now)), "");
+      }
+      landed.current = true;
+    };
+    // Not before the garage has opened on the spot it was asked for, or a reload would look like a closed card.
+    if (mode === "garage" && ready && handleRef.current && !unwinding.current) settle.current();
+  }, [mode, ready, steps, focus, detail]);
+  useEffect(() => {
+    if (mode !== "garage") return;
+    const onPop = () => {
+      if (window.location.pathname !== "/") return;
+      if (unwinding.current) {
+        unwinding.current = false;
+        settle.current(); // something may have been opened meanwhile
+        return;
+      }
+      const at = historyMark();
+      if (!at.steps || !isSection(at.section)) return live.current.select(null);
+      live.current.select(at.section);
+      if (at.detail) live.current.openDetail(at.detail);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      landed.current = unwinding.current = false;
+    };
+  }, [mode]);
+
+  // Closing a card takes the focused button with it. Hand focus back to the section's label.
+  const navRef = useRef<HTMLElement>(null);
+  const lastFocus = useRef<SectionId | null>(null);
+  useEffect(() => {
+    const closed = lastFocus.current;
+    lastFocus.current = focus;
+    if (focus || !closed || document.activeElement !== document.body) return;
+    navRef.current?.querySelector<HTMLElement>(`[data-section="${closed}"]`)?.focus({ preventScroll: true });
+  }, [focus]);
+
   // The plain page showing the same thing. While still loading, that is the page the visitor came from.
   const page = focus ? pageFor({ section: focus, detail }) : backTo;
   useEffect(() => {
@@ -213,10 +277,16 @@ export default function GarageExperience({ posts, videos }: Props) {
     chooseMode("plain");
     rememberPlace(null);
     startAtRef.current = null;
+    const { steps: recorded, floor } = historyMark();
+    const added = recorded - floor;
     // Another page: the garage stays up until that page is ready, so the home page never flashes past.
-    if (page !== "/") return router.push(page);
+    if (page !== "/") return added ? router.replace(page) : router.push(page);
+    const toFooter = focus === "contact";
+    const arrive = () => { if (toFooter) requestAnimationFrame(() => document.querySelector(".site-footer")?.scrollIntoView({ block: "end" })); };
     setMode("plain");
-    if (focus === "contact") requestAnimationFrame(() => document.querySelector(".site-footer")?.scrollIntoView({ block: "end" }));
+    if (!added) return arrive();
+    window.addEventListener("popstate", arrive, { once: true });
+    window.history.go(-added);
   };
 
   return (
@@ -230,10 +300,11 @@ export default function GarageExperience({ posts, videos }: Props) {
         <p className="garage-brand">Aaron Ouyang</p>
       </header>
 
-      <nav className="garage-nav" aria-label="Sections">
+      <nav ref={navRef} className="garage-nav" aria-label="Sections">
           {SECTIONS.map((section) => (
             <button
               key={section.id}
+              data-section={section.id}
               type="button"
               disabled={!ready}
               aria-current={focus === section.id ? "true" : undefined}

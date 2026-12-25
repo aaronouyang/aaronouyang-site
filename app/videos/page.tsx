@@ -1,6 +1,5 @@
-import Image from "next/image";
 import SiteShell from "../components/SiteShell";
-import { getVideos } from "./data";
+import { getVideos, still, stills } from "./data";
 
 export const metadata = {
   title: "Videos",
@@ -25,7 +24,7 @@ export default async function VideosPage() {
 
         {videos.length > 0 ? (
           <div className="video-grid">
-            {videos.map((video) => {
+            {videos.map((video, index) => {
               return (
                 <a
                   key={video.href}
@@ -35,12 +34,14 @@ export default async function VideosPage() {
                   className="video-entry"
                 >
                   <div className="video-image">
-                    <Image
-                      src={video.thumbnail}
-                      alt=""
-                      fill
+                    {/* The host already serves these in every size, so they skip the site's own image optimiser. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={still(video.id, "medium")}
+                      srcSet={stills(video.id)}
                       sizes="(min-width: 1680px) 566px, (min-width: 1051px) 34vw, (min-width: 701px) calc(88vw - 200px), (min-width: 400px) 88vw, calc(100vw - 48px)"
-                      className="object-cover"
+                      alt=""
+                      loading={index < 2 ? "eager" : "lazy"}
                     />
                   </div>
                   <div className="video-caption">

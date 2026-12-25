@@ -1,4 +1,4 @@
-// Shared copy for the plain pages and the drive-world panels. Keep wording verbatim.
+// Shared copy for the plain pages and the cards in the garage. Keep wording verbatim.
 
 export type BioItem = { before: string; link: string; href: string; after?: string };
 

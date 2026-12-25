@@ -3,7 +3,7 @@ import SiteShell from "../components/SiteShell";
 import { posts } from "./posts";
 import styles from "./writing.module.css";
 
-export const metadata = { title: "Writing", alternates: { canonical: "/writing" } };
+export const metadata = { title: "Writing", description: "Writing by Aaron Ouyang.", alternates: { canonical: "/writing" } };
 
 export default function Writing() {
   return (
