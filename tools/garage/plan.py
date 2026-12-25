@@ -39,9 +39,9 @@ BAY = dict(x0=-0.55, x1=3.6, y0=3.5, y1=9.0)   # painted hazard outline on the f
 PROPS = [
     # --- back wall
     ("rollershutter_door", 0.0, 11.86, 0.0, 0, {}),
-    ("utility_box_01", -1.9, 11.78, 0.0, 0, {}),
-    ("power_box_01", 2.05, 11.9, 1.25, 0, {}),
-    ("fire_alarm", -1.95, 11.97, 2.3, 0, {}),
+    ("utility_box_01", -1.72, 11.78, 0.0, 0, {}),
+    ("power_box_01", 1.055, 11.95, 1.25, 0, {}),
+    ("fire_alarm", -1.95, 11.998, 2.3, 0, {}),
     ("wall_clock", -3.0, 11.97, 2.75, 0, {}),
     # --- video desk, back left
     ("metal_office_desk", -3.0, 11.2, 0.0, 0, {"group": "desk"}),

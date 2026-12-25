@@ -145,7 +145,9 @@ def simplify(obj, hero):
 
 
 def cull_unseen(obj):
-    """Drop shell faces that point away from both the room and the viewer outside the door."""
+    """Drop shell faces that point away from both the room and the viewer outside the door. Tiles of wall and floor
+    keep only the side that is seen: their edges butt against the next tile, and light or dark baked there bleeds
+    into the visible side as a line along the join."""
     me = obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -155,7 +157,10 @@ def cull_unseen(obj):
     for f in bm.faces:
         c = mw @ f.calc_center_median()
         n = (rot @ f.normal).normalized()
-        if n.dot(Vector(ROOM_CENTRE) - c) <= 0.02 and n.dot(Vector(HERO_VIEW) - c) <= 0.02:
+        tile = {"wall_bay": abs(n.x), "wall_back": abs(n.y), "wall_front": abs(n.y), "floor": abs(n.z)}.get(obj.name.split(".")[0])
+        if tile is not None and tile < 0.9:
+            doomed.append(f)
+        elif n.dot(Vector(ROOM_CENTRE) - c) <= 0.02 and n.dot(Vector(HERO_VIEW) - c) <= 0.02:
             doomed.append(f)
     if doomed and len(doomed) < len(bm.faces):
         bmesh.ops.delete(bm, geom=doomed, context="FACES")

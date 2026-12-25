@@ -698,7 +698,12 @@ def _vice():
     bm.free()
     x, y, rz = SPEC["vice"]
     _set(vice, Matrix.Rotation(R(rz), 3, "Z"), 1.0, (x, y, 0))
-    return _keep(_rest(vice, TOP_Z), "bench")
+    # Rest it on its base. The handle hangs lower, in front of the bench edge.
+    edge = max((vice.matrix_world @ v.co).x for v in vice.data.vertices)
+    foot = min(p.z for p in (vice.matrix_world @ v.co for v in vice.data.vertices) if p.x < edge - 0.05)
+    vice.location.z += TOP_Z - foot
+    bpy.context.view_layer.update()
+    return _keep(vice, "bench")
 
 
 def _dressing():
