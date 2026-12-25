@@ -24,7 +24,7 @@ export default async function VideosPage() {
 
         {videos.length > 0 ? (
           <div className="video-grid">
-            {videos.map((video, index) => {
+            {videos.map((video) => {
               return (
                 <a
                   key={video.href}
@@ -41,7 +41,7 @@ export default async function VideosPage() {
                       srcSet={stills(video.id)}
                       sizes="(min-width: 1680px) 566px, (min-width: 1051px) 34vw, (min-width: 701px) calc(88vw - 200px), (min-width: 400px) 88vw, calc(100vw - 48px)"
                       alt=""
-                      loading={index < 2 ? "eager" : "lazy"}
+                      loading="lazy" // eager pictures would be fetched ahead from every page that links here
                     />
                   </div>
                   <div className="video-caption">

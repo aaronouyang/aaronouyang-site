@@ -48,6 +48,8 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Light maps store the square root of the light. Shadows need the 8 bits more than highlights do.
 - The covered car is a 2006 BMW Z4 M Roadster, roof up, covered to the floor with nothing built underneath (the owner's choice). Shapes under cloth are measured from a dimension drawing and checked by laying an orthographic render over it. Cut the sheet about 30 cm longer than the car's girth so the spare pools outward on the floor (what the owner wants; never tucked under). A solid flared base (`skirt`) in the collision shape is what sends it outward, and `to_floor` eases the last 16 cm before the edge down flat so nothing gapes. The edge must stay above the floor tape (2 mm). Elastic hems pull the sheet off or tuck it under. The settled result is sensitive: 3.5 cm quads work, 2.6 cm crumpled into a heap, high friction (40) stops it sliding. Try variants side by side and pick.
 - White specks in dark creases are thin triangles reading the atlas in the wrong place: past their own edge (cured by `centroid` on the UVs) or from its smallest copy (no mipmaps on the cover's light map). Both cures are needed.
+- A straight line, dark or bright, along a wall joint or a wall foot is a hidden edge face of a tile baked beside the visible one. `cull_unseen` in `bake.py` drops those faces; new wall or floor tiles need their name in its list.
+- `_rest` puts an object's lowest point on the surface. Anything with a part that hangs lower than its base (the vice's handle) needs its base picked out.
 - Props placed with a tilt need something to lean on, and a stack's height is measured, not guessed: check lowest z and overlaps in the built scene (a 12 degree tilt left one tyre 14 cm in the air).
 - Image models copy the layout of any finished example they are shown. For exact proportions give them only a scaled guide to trace, and draw figures and dimension lines in code (`blueprint.mjs`). The blueprint letters its project list from `app/content.ts`: when that changes, run `blueprint.mjs`, `build_scene.py`, `bake.py -- --samples 256 --groups hero_projects` and `pack.mjs`.
 - Join objects only after applying their transforms, or object-space textures shift with whichever object the others are joined to.
@@ -55,3 +57,11 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Foggy picture? Turn the haze off first. If it is still foggy it is bloom from the glass (`pane_sun` strength), not haze.
 - A bright line along an edge is usually texture bleed, not light getting in: a lit neighbour in the atlas sits closer than the bake margin. Zoom in with a narrow camera and switch off light, reflections, wall and floor one at a time before changing the scene.
 - Little squares in shiny surfaces are WebP blocks in the normal map. Floor and wall normals are packed near-lossless for this reason.
+
+## Site rules
+
+- The browser's Back button closes one step at a time in the garage. Each opened step is a history entry (`historyMark` in `GarageExperience.tsx`); what the garage opened on is not a step, so Back from there returns to the page before.
+- Pictures that load eagerly, and plain `<img>` in a post, are fetched ahead by every page that links there. Keep them lazy; posts go through `app/writing/PostBody.tsx`, which also sizes them.
+- Only the fonts every page draws at once are preloaded (`app/layout.tsx`). Bold and italic are separate families: `--font-body-bold`, `--font-body-italic`.
+- A page that sets its own `openGraph` loses the site-wide share picture and must name it again.
+- The share picture (`app/opengraph-image.jpg`) is a screenshot of the garage. Retake it when the look changes.
