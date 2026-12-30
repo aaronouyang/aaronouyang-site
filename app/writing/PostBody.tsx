@@ -7,8 +7,10 @@ import { siteUrl } from "../site";
 
 /** Width and height from the header of a WebP file, so the page can hold the space before the picture arrives. */
 function webpSize(src: string) {
+  if (!src.startsWith("/images/")) throw new Error(`${src}: pictures for posts belong in public/images`);
   const head = Buffer.alloc(30);
-  const file = openSync(join(process.cwd(), "public", src), "r");
+  // The folder is spelled out so that only it, not all of public, is shipped with the server code.
+  const file = openSync(join(process.cwd(), "public", "images", src.slice("/images/".length)), "r");
   readSync(file, head, 0, 30, 0);
   closeSync(file);
   const kind = head.toString("latin1", 12, 16);

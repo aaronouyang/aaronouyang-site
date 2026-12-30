@@ -245,31 +245,51 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
 
   const picture = new Picture(renderer, scene, camera, manifest.haze, { steps: lean ? 12 : 16, samples: lean ? 2 : 4 });
 
-  let paused = false;
+  let paused = false, sharpening = true;
   const onReturn: (() => void)[] = [];
   // With nothing moving but dust, 30 frames a second look the same and leave the machine cool and quiet.
   let stirredAt = 0, drawnAt = 0, resting = false;
   const stir = () => { stirredAt = performance.now(); };
-  // Sharpness gives way before smoothness: a machine that cannot keep up drops resolution a step at a time.
-  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  // Sharpness gives way before smoothness: a machine that cannot keep up drops resolution a step at a time,
+  // and climbs back once it has been keeping up for a while (another program may just have been busy).
+  const full = Math.min(window.devicePixelRatio || 1, 2);
+  let ratio = full;
   let slowTime = 0, slowFrames = 0;
   let before: { ratio: number; frame: number } | null = null, steady = false;
+  let good = 0, patience = 12, raised = false;
   const keepUp = (raw: number) => {
-    if (steady || raw > 0.25) return; // a stall or a hidden tab says nothing about the GPU
+    if (raw > 0.25) return; // a stall or a hidden tab says nothing about the GPU
     slowTime += raw;
     if (++slowFrames < 45) return;
     const average = slowTime / slowFrames;
     slowTime = slowFrames = 0;
-    if (before && average > before.frame * 0.9) {
+    if (average <= 1 / 50) {
+      before = null;
+      raised = false;
+      if (ratio >= full || average > 1 / 55 || ++good < patience) return;
+      good = 0;
+      raised = true;
+      ratio = Math.min(full, ratio + 0.25);
+      return resize();
+    }
+    good = 0;
+    if (raised) {
+      // The last climb was too much. Step back down, and wait far longer before the next.
+      raised = false;
+      patience *= 4;
+      ratio -= 0.25;
+    } else if (steady || ratio <= 0.75) {
+      return;
+    } else if (before && average > before.frame * 0.9) {
       // Fewer pixels did not help, so pixels are not the problem (a browser saving power, say). Put them back.
       ratio = before.ratio;
+      before = null;
       steady = true;
-      resize();
-    } else if (average > 1 / 50 && ratio > 0.75) {
+    } else {
       before = { ratio, frame: average };
       ratio = Math.max(0.75, ratio - (average > 1 / 30 ? 0.5 : 0.25));
-      resize();
-    } else before = null;
+    }
+    resize();
   };
   const resize = () => {
     if (paused) return;
@@ -359,7 +379,8 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     if (!running) return;
     drawnAt = now;
     const dt = Math.min(timer.getDelta(), 0.05);
-    if (!rest && !resting) keepUp(timer.getDelta());
+    // Not while textures are still arriving: those frames are slower than the ones to come.
+    if (!rest && !resting && !sharpening) keepUp(timer.getDelta());
     resting = rest;
 
     wantPos.set(...view.position);
@@ -512,7 +533,7 @@ export async function createGarage(canvas: HTMLCanvasElement, options: GarageOpt
     await Promise.all([worker(), worker(), worker(), worker()]);
     atlases.dispose();
   };
-  const refined = refine();
+  const refined = refine().finally(() => { sharpening = false; });
 
   if (process.env.NODE_ENV !== "production") {
     (window as unknown as { __garage: unknown }).__garage = { THREE, picture, scene, camera, renderer, manifest, baked, atmosphere, refined };
