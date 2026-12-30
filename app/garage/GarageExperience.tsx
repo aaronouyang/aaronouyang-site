@@ -61,6 +61,8 @@ export default function GarageExperience({ posts, videos }: Props) {
   const startAtRef = useRef<Start | null>(null);
   const lostAt = useRef(0);
   const [backTo, setBackTo] = useState("/");
+  // On the way to a plain page that has not arrived yet.
+  const [leaving, setLeaving] = useState(false);
 
   const content = useMemo(
     () => ({
@@ -181,6 +183,7 @@ export default function GarageExperience({ posts, videos }: Props) {
       leaveGarage();
       handleRef.current = null;
       delete root.dataset.mode;
+      setLeaving(false);
       setFailed(false);
       setReady(false);
       setProgress(0);
@@ -280,7 +283,10 @@ export default function GarageExperience({ posts, videos }: Props) {
     const { steps: recorded, floor } = historyMark();
     const added = recorded - floor;
     // Another page: the garage stays up until that page is ready, so the home page never flashes past.
-    if (page !== "/") return added ? router.replace(page) : router.push(page);
+    if (page !== "/") {
+      setLeaving(true);
+      return added ? router.replace(page) : router.push(page);
+    }
     const toFooter = focus === "contact";
     const arrive = () => { if (toFooter) requestAnimationFrame(() => document.querySelector(".site-footer")?.scrollIntoView({ block: "end" })); };
     setMode("plain");
@@ -318,7 +324,7 @@ export default function GarageExperience({ posts, videos }: Props) {
           ))}
       </nav>
 
-      <button type="button" className="garage-plain" onClick={leave}>
+      <button type="button" className="garage-plain" data-leaving={leaving} aria-busy={leaving} onClick={leave}>
         plain site
       </button>
 
@@ -345,7 +351,7 @@ export default function GarageExperience({ posts, videos }: Props) {
       )}
 
       {ready && !entered && (
-        <p className="garage-hint">Everything on this site is somewhere in this garage. Click what you want to see.</p>
+        <p className="garage-hint" role="status">Everything on this site is somewhere in this garage. Click what you want to see.</p>
       )}
 
       {focus && (

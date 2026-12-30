@@ -65,3 +65,5 @@ The home page is a 3D garage built in Blender and shown with Three.js. These rul
 - Only the fonts every page draws at once are preloaded (`app/layout.tsx`). Bold and italic are separate families: `--font-body-bold`, `--font-body-italic`.
 - A page that sets its own `openGraph` loses the site-wide share picture and must name it again.
 - The share picture (`app/opengraph-image.jpg`) is a screenshot of the garage. Retake it when the look changes.
+- Before a launch: `npm audit --omit=dev` must be clean (Next.js has had critical holes in its image handling), and the garage must open in Safari's engine as well as Chrome's. A headless WebKit runs every page at about 7 frames a second; that is the test setup, not the site.
+- Server code that reads files must spell out the folder (`join(process.cwd(), "public", "images", ...)`), or the whole of `public` is shipped with it.
